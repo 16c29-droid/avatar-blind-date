@@ -129,7 +129,7 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <div className="mx-auto h-dvh w-full max-w-[430px] overflow-hidden bg-background shadow-2xl">
+      <div className="h-dvh w-full overflow-hidden bg-background">
         <Outlet />
       </div>
       <Toaster position="top-center" />

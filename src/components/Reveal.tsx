@@ -162,7 +162,7 @@ export function Reveal({
   const cleaned = insta.trim().replace(/^@/, "");
 
   return (
-    <div className="bg-candy flex h-full flex-col overflow-y-auto px-6 py-8">
+    <div className="bg-candy flex h-full flex-col items-center overflow-y-auto px-6 py-8 *:w-full *:max-w-md">
       <div className="text-center">
         <h1 className="inline-flex items-center gap-2 font-display text-3xl text-primary">
           <Heart className="size-7 fill-primary" aria-hidden /> 서로 O를 골랐어요!

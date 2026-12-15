@@ -110,114 +110,121 @@ function Index() {
     setMbti((prev) => prev.slice(0, index) + letter + prev.slice(index + 1));
 
   return (
-    <div className="flex h-full flex-col">
-      <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-6">
-        <header className="pt-6 text-center">
-          <h1 className="inline-flex items-center gap-2 font-display text-3xl text-primary">
-            <Heart className="size-6 fill-primary" aria-hidden />
+    <div className="grid h-full grid-cols-1 overflow-y-auto md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] md:overflow-hidden">
+      <aside className="bg-candy flex flex-col items-center justify-center px-8 py-10">
+        <header className="text-center">
+          <h1 className="inline-flex items-center gap-2 font-display text-5xl text-primary">
+            <Heart className="size-9 fill-primary" aria-hidden />
             두근아바타
           </h1>
-          <p className="mt-1 text-sm text-muted-foreground">얼굴 대신 아바타로 만나는 3분 소개팅</p>
+          <p className="mt-2 text-base text-foreground/70">얼굴 대신 아바타로 만나는 3분 소개팅</p>
         </header>
 
-        <div className="bg-candy mx-auto mt-4 flex size-48 items-end justify-center overflow-hidden rounded-full border-4 border-card shadow-pop">
-          <Avatar config={avatar} className="size-44" />
+        <div className="mt-8 flex size-64 items-end justify-center overflow-hidden rounded-full border-4 border-card bg-card shadow-pop lg:size-80">
+          <Avatar config={avatar} className="size-60 lg:size-76" />
+        </div>
+      </aside>
+
+      <main className="flex min-h-0 flex-col">
+        <div className="mx-auto min-h-0 w-full max-w-2xl flex-1 px-8 pt-2 pb-6 md:overflow-y-auto md:px-12 md:pt-6">
+          <Section title="닉네임">
+            <input
+              aria-label="닉네임"
+              value={nickname}
+              maxLength={NICKNAME_MAX}
+              onChange={(e) => setNickname(e.target.value)}
+              placeholder="예: 말랑복숭아"
+              className="w-full rounded-2xl border-2 border-input bg-card px-4 py-3 text-base outline-hidden focus:border-primary"
+            />
+          </Section>
+
+          <Section title="MBTI">
+            <div className="grid grid-cols-4 gap-2">
+              {MBTI_PAIRS.map((pair, index) => (
+                <div
+                  key={pair[0]}
+                  className="flex overflow-hidden rounded-2xl border-2 border-border"
+                >
+                  {pair.map((letter) => (
+                    <button
+                      key={letter}
+                      type="button"
+                      aria-pressed={mbti[index] === letter}
+                      onClick={() => setLetter(index, letter)}
+                      className={cn(
+                        "flex-1 py-2.5 font-display text-lg transition-colors",
+                        mbti[index] === letter
+                          ? "bg-primary text-primary-foreground"
+                          : "bg-card text-muted-foreground",
+                      )}
+                    >
+                      {letter}
+                    </button>
+                  ))}
+                </div>
+              ))}
+            </div>
+          </Section>
+
+          <Section title="머리색">
+            <div className="flex flex-wrap gap-3">
+              {HAIR_COLORS.map((color) => (
+                <button
+                  key={color.id}
+                  type="button"
+                  aria-label={`머리색 ${color.label}`}
+                  aria-pressed={avatar.hair === color.id}
+                  onClick={() => setAvatar((a) => ({ ...a, hair: color.id }))}
+                  style={{ backgroundColor: color.hex }}
+                  className={cn(
+                    "size-10 rounded-full border-2 border-card outline-2 outline-offset-2 transition-transform",
+                    avatar.hair === color.id ? "scale-110 outline-primary" : "outline-transparent",
+                  )}
+                />
+              ))}
+            </div>
+          </Section>
+
+          <Section title="눈 모양">
+            <div className="flex flex-wrap gap-2">
+              {EYES.map((eye) => (
+                <Chip
+                  key={eye.id}
+                  selected={avatar.eyes === eye.id}
+                  onClick={() => setAvatar((a) => ({ ...a, eyes: eye.id }))}
+                >
+                  {eye.label}
+                </Chip>
+              ))}
+            </div>
+          </Section>
+
+          <Section title="악세서리">
+            <div className="flex flex-wrap gap-2">
+              {ACCESSORIES.map((item) => (
+                <Chip
+                  key={item.id}
+                  selected={avatar.accessory === item.id}
+                  onClick={() => setAvatar((a) => ({ ...a, accessory: item.id }))}
+                >
+                  {item.label}
+                </Chip>
+              ))}
+            </div>
+          </Section>
         </div>
 
-        <Section title="닉네임">
-          <input
-            aria-label="닉네임"
-            value={nickname}
-            maxLength={NICKNAME_MAX}
-            onChange={(e) => setNickname(e.target.value)}
-            placeholder="예: 말랑복숭아"
-            className="w-full rounded-2xl border-2 border-input bg-card px-4 py-3 text-base outline-hidden focus:border-primary"
-          />
-        </Section>
-
-        <Section title="MBTI">
-          <div className="grid grid-cols-4 gap-2">
-            {MBTI_PAIRS.map((pair, index) => (
-              <div key={pair[0]} className="flex overflow-hidden rounded-2xl border-2 border-border">
-                {pair.map((letter) => (
-                  <button
-                    key={letter}
-                    type="button"
-                    aria-pressed={mbti[index] === letter}
-                    onClick={() => setLetter(index, letter)}
-                    className={cn(
-                      "flex-1 py-2.5 font-display text-lg transition-colors",
-                      mbti[index] === letter
-                        ? "bg-primary text-primary-foreground"
-                        : "bg-card text-muted-foreground",
-                    )}
-                  >
-                    {letter}
-                  </button>
-                ))}
-              </div>
-            ))}
-          </div>
-        </Section>
-
-        <Section title="머리색">
-          <div className="flex flex-wrap gap-3">
-            {HAIR_COLORS.map((color) => (
-              <button
-                key={color.id}
-                type="button"
-                aria-label={`머리색 ${color.label}`}
-                aria-pressed={avatar.hair === color.id}
-                onClick={() => setAvatar((a) => ({ ...a, hair: color.id }))}
-                style={{ backgroundColor: color.hex }}
-                className={cn(
-                  "size-10 rounded-full border-2 border-card outline-2 outline-offset-2 transition-transform",
-                  avatar.hair === color.id ? "scale-110 outline-primary" : "outline-transparent",
-                )}
-              />
-            ))}
-          </div>
-        </Section>
-
-        <Section title="눈 모양">
-          <div className="flex flex-wrap gap-2">
-            {EYES.map((eye) => (
-              <Chip
-                key={eye.id}
-                selected={avatar.eyes === eye.id}
-                onClick={() => setAvatar((a) => ({ ...a, eyes: eye.id }))}
-              >
-                {eye.label}
-              </Chip>
-            ))}
-          </div>
-        </Section>
-
-        <Section title="악세서리">
-          <div className="flex flex-wrap gap-2">
-            {ACCESSORIES.map((item) => (
-              <Chip
-                key={item.id}
-                selected={avatar.accessory === item.id}
-                onClick={() => setAvatar((a) => ({ ...a, accessory: item.id }))}
-              >
-                {item.label}
-              </Chip>
-            ))}
-          </div>
-        </Section>
-      </div>
-
-      <div className="border-t border-border bg-background px-5 py-4">
-        <button
-          type="button"
-          disabled={nickname.trim().length === 0 || start.isPending}
-          onClick={() => start.mutate()}
-          className="w-full rounded-full bg-primary py-4 font-display text-xl text-primary-foreground shadow-pop transition-opacity disabled:opacity-40"
-        >
-          {start.isPending ? "준비 중…" : "소개팅 시작하기"}
-        </button>
-      </div>
+        <div className="border-t border-border bg-background px-8 py-4 md:px-12">
+          <button
+            type="button"
+            disabled={nickname.trim().length === 0 || start.isPending}
+            onClick={() => start.mutate()}
+            className="mx-auto block w-full max-w-xl rounded-full bg-primary py-4 font-display text-xl text-primary-foreground shadow-pop transition-opacity disabled:opacity-40"
+          >
+            {start.isPending ? "준비 중…" : "소개팅 시작하기"}
+          </button>
+        </div>
+      </main>
     </div>
   );
 }

@@ -5,7 +5,8 @@ import { Circle, LogOut, Send, Timer, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
-import { Avatar } from "@/components/Avatar";
+import { LiveAvatar } from "@/components/Avatar";
+import { FaceLink } from "@/components/FaceLink";
 import { Reveal } from "@/components/Reveal";
 import {
   AlertDialog,
@@ -20,6 +21,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import type { Choice } from "@/lib/dating";
 import { choose, getRoom, sendMessage, submitReveal } from "@/lib/dating.functions";
+import { createExprStore } from "@/lib/expression";
 import { useToken } from "@/lib/session";
 import { usePing } from "@/lib/use-ping";
 import { cn } from "@/lib/utils";
@@ -78,6 +80,9 @@ function RoomPage() {
   });
   const refresh = () => queryClient.invalidateQueries({ queryKey: key });
   usePing(token ? `room:${roomId}` : null, () => void refresh());
+
+  const [myFace] = useState(createExprStore);
+  const [partnerFace] = useState(createExprStore);
 
   const [nowMs, setNowMs] = useState(() => Date.now());
   useEffect(() => {
@@ -165,9 +170,9 @@ function RoomPage() {
   };
 
   return (
-    <div className="flex h-full flex-col bg-stage">
-      <section className="bg-stage-gradient relative h-[42%] shrink-0 overflow-hidden">
-        <div className="absolute top-3 left-3 z-10 flex items-center gap-2">
+    <div className="grid h-full grid-cols-1 grid-rows-[42%_minmax(0,1fr)] bg-stage md:grid-cols-[minmax(0,1fr)_400px] md:grid-rows-1">
+      <section className="bg-stage-gradient relative min-h-0 overflow-hidden">
+        <div className="absolute top-4 left-4 z-10 flex items-center gap-2">
           <span
             className={cn(
               "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 font-display text-base",
@@ -203,22 +208,29 @@ function RoomPage() {
         </div>
 
         <div className="flex h-full items-end justify-center">
-          <Avatar config={data.partner.avatar} className="h-[92%] w-auto" />
+          <LiveAvatar
+            store={partnerFace}
+            config={data.partner.avatar}
+            className="h-[88%] max-h-[640px] w-auto"
+          />
         </div>
-        <div className="absolute bottom-7 left-3 rounded-full bg-stage/70 px-3 py-1.5 text-stage-foreground">
-          <span className="font-display text-base">{data.partner.nickname}</span>
+        <div className="absolute bottom-5 left-4 rounded-full bg-stage/70 px-4 py-2 text-stage-foreground">
+          <span className="font-display text-xl">{data.partner.nickname}</span>
           <span className="ml-2 text-xs opacity-80">{data.partner.mbti}</span>
         </div>
 
-        <div className="bg-candy absolute top-3 right-3 flex h-28 w-24 flex-col items-center justify-end overflow-hidden rounded-2xl border-2 border-card shadow-pop">
-          <Avatar config={data.me.avatar} className="size-24" />
-          <span className="absolute bottom-1 rounded-full bg-background/85 px-2 text-[11px] text-foreground">
+        <div className="bg-candy absolute top-4 right-4 flex h-32 w-28 flex-col items-center justify-end overflow-hidden rounded-2xl border-2 border-card shadow-pop md:h-52 md:w-44">
+          <LiveAvatar store={myFace} config={data.me.avatar} className="size-28 md:size-44" />
+          <div className="absolute top-1.5 left-1.5">
+            <FaceLink roomId={roomId} mine={myFace} partner={partnerFace} />
+          </div>
+          <span className="absolute bottom-1 rounded-full bg-background/85 px-2 text-xs text-foreground">
             나
           </span>
         </div>
       </section>
 
-      <section className="relative -mt-4 flex min-h-0 flex-1 flex-col rounded-t-3xl bg-background">
+      <section className="relative flex min-h-0 flex-col bg-background">
         {timeUp ? (
           <div className="flex flex-1 flex-col items-center justify-center px-6 text-center">
             {data.myChoice === null ? (
