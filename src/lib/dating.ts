@@ -11,12 +11,20 @@ export const HAIR_COLORS = [
   { id: "white", label: "은발", hex: "#e8e6f0" },
 ] as const;
 
-export const EYES = [
-  { id: "round", label: "동글" },
-  { id: "sparkle", label: "반짝" },
-  { id: "smile", label: "웃는 눈" },
-  { id: "wink", label: "윙크" },
-  { id: "sleepy", label: "졸린 눈" },
+export const HAIR_STYLES = [
+  { id: "short", label: "짧은 머리" },
+  { id: "bob", label: "단발" },
+  { id: "long", label: "긴 머리" },
+  { id: "ponytail", label: "포니테일" },
+  { id: "curly", label: "곱슬머리" },
+  { id: "bun", label: "올림머리" },
+] as const;
+
+export const SKIN_TONES = [
+  { id: "fair", label: "밝은 톤", hex: "#ffe3d3" },
+  { id: "light", label: "살구 톤", hex: "#f7cfb0" },
+  { id: "tan", label: "황갈 톤", hex: "#e2ad85" },
+  { id: "deep", label: "짙은 톤", hex: "#b57a55" },
 ] as const;
 
 export const ACCESSORIES = [
@@ -26,15 +34,24 @@ export const ACCESSORIES = [
   { id: "ribbon", label: "리본" },
   { id: "headphones", label: "헤드폰" },
   { id: "crown", label: "왕관" },
+  { id: "earrings", label: "귀걸이" },
 ] as const;
 
+// Eyes, brows and mouth are not chosen: they follow the live expression.
+// Defaults keep avatars saved before style and skin existed valid.
 export const avatarSchema = z.object({
   hair: z.enum(["black", "brown", "blonde", "pink", "blue", "purple", "mint", "white"]),
-  eyes: z.enum(["round", "sparkle", "smile", "wink", "sleepy"]),
-  accessory: z.enum(["none", "cat", "glasses", "ribbon", "headphones", "crown"]),
+  style: z.enum(["short", "bob", "long", "ponytail", "curly", "bun"]).default("bob"),
+  skin: z.enum(["fair", "light", "tan", "deep"]).default("fair"),
+  accessory: z.enum(["none", "cat", "glasses", "ribbon", "headphones", "crown", "earrings"]),
 });
 export type AvatarConfig = z.infer<typeof avatarSchema>;
-export const DEFAULT_AVATAR: AvatarConfig = { hair: "pink", eyes: "sparkle", accessory: "cat" };
+export const DEFAULT_AVATAR: AvatarConfig = {
+  hair: "brown",
+  style: "bob",
+  skin: "fair",
+  accessory: "none",
+};
 
 export const MBTI_PATTERN = /^[EI][NS][TF][JP]$/;
 export const INSTA_PATTERN = /^[A-Za-z0-9._]{1,30}$/;
