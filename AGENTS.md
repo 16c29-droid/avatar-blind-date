@@ -28,3 +28,9 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules
+- No accounts: the browser keeps a random token in localStorage and sends it to every server function; the server maps it to a player. Why: the owner wants no sign-up, and anonymous auth is not allowed.
+- Dating tables have RLS on with no policies; only server functions in `src/lib/dating.functions.ts` (admin client in `dating.server.ts`) touch them, after checking the token and room membership. Why: without sign-in, RLS cannot tell players apart.
+- Realtime is data-free `ping` broadcasts on public topics `room:<roomId>` and `queue:<playerId>`, sent by DB triggers; clients refetch through server functions. Never put chat or profile data in a broadcast, and never send a player id to the other player. Why: public topics can be joined by anyone who knows the name.
+- Pairing and O/X writes go through the SQL functions `join_queue` and `submit_choice`. Why: they must be atomic.

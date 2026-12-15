@@ -1,0 +1,313 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { Circle, LogOut, Send, Timer, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
+
+import { Avatar } from "@/components/Avatar";
+import { Reveal } from "@/components/Reveal";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import type { Choice } from "@/lib/dating";
+import { choose, getRoom, sendMessage, submitReveal } from "@/lib/dating.functions";
+import { useToken } from "@/lib/session";
+import { usePing } from "@/lib/use-ping";
+import { cn } from "@/lib/utils";
+
+export const Route = createFileRoute("/room/$roomId")({
+  head: () => ({
+    meta: [
+      { title: "1:1 소개팅 중 — 두근아바타" },
+      { name: "description", content: "아바타로 나누는 3분 1:1 소개팅 대화방." },
+      { property: "og:title", content: "1:1 소개팅 중 — 두근아바타" },
+      { property: "og:description", content: "아바타로 나누는 3분 1:1 소개팅 대화방." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+      { name: "robots", content: "noindex" },
+    ],
+  }),
+  component: RoomPage,
+});
+
+function Centered({ title, text, onHome }: { title: string; text: string; onHome?: () => void }) {
+  return (
+    <div className="bg-candy flex h-full flex-col items-center justify-center px-8 text-center">
+      <h1 className="font-display text-2xl text-foreground">{title}</h1>
+      <p className="mt-2 text-sm text-muted-foreground">{text}</p>
+      {onHome && (
+        <button
+          type="button"
+          onClick={onHome}
+          className="mt-8 rounded-full bg-primary px-8 py-3 font-display text-lg text-primary-foreground shadow-pop"
+        >
+          처음으로
+        </button>
+      )}
+    </div>
+  );
+}
+
+function RoomPage() {
+  const { roomId } = Route.useParams();
+  const navigate = useNavigate();
+  const token = useToken();
+  const queryClient = useQueryClient();
+  const key = ["room", roomId, token];
+  const input = { token: token ?? "", roomId };
+
+  const fetchRoom = useServerFn(getRoom);
+  const room = useQuery({
+    queryKey: key,
+    enabled: token !== null,
+    queryFn: async () => {
+      const view = await fetchRoom({ data: input });
+      return view ? { ...view, offset: view.now - Date.now() } : null;
+    },
+    // Safety net for pings missed while the connection was down.
+    refetchInterval: (query) => (query.state.data?.status === "ended" ? false : 8000),
+  });
+  const refresh = () => queryClient.invalidateQueries({ queryKey: key });
+  usePing(token ? `room:${roomId}` : null, () => void refresh());
+
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNowMs(Date.now()), 500);
+    return () => clearInterval(id);
+  }, []);
+
+  const send = useServerFn(sendMessage);
+  const pick = useServerFn(choose);
+  const reveal = useServerFn(submitReveal);
+  const [draft, setDraft] = useState("");
+  const sendMutation = useMutation({
+    mutationFn: (body: string) => send({ data: { ...input, body } }),
+    onSuccess: (result) => {
+      if (!result.ok) toast.error("메시지를 보내지 못했어요.");
+      void refresh();
+    },
+    onError: () => toast.error("메시지를 보내지 못했어요."),
+  });
+  const chooseMutation = useMutation({
+    mutationFn: (choice: Choice) => pick({ data: { ...input, choice } }),
+    onSettled: () => refresh(),
+  });
+  const revealMutation = useMutation({
+    mutationFn: (payload: { selfie: string } | { insta: string }) =>
+      reveal({ data: { ...input, ...payload } }),
+    onSuccess: (result) => {
+      if (!result.ok) toast.error("저장하지 못했어요. 다시 시도해 주세요.");
+      void refresh();
+    },
+    onError: () => toast.error("저장하지 못했어요. 다시 시도해 주세요."),
+  });
+
+  const listRef = useRef<HTMLDivElement>(null);
+  const messageCount = room.data?.messages.length ?? 0;
+  useEffect(() => {
+    listRef.current?.scrollTo({ top: listRef.current.scrollHeight });
+  }, [messageCount]);
+
+  const goHome = () => void navigate({ to: "/" });
+
+  if (room.isError) {
+    return <Centered title="문제가 생겼어요" text="대화방을 불러오지 못했어요." onHome={goHome} />;
+  }
+  if (token === null || room.data === undefined) {
+    return <Centered title="대화방에 들어가는 중…" text="잠시만 기다려 주세요." />;
+  }
+  const data = room.data;
+  if (data === null) {
+    return <Centered title="대화방을 찾을 수 없어요" text="이미 끝났거나 내 방이 아니에요." onHome={goHome} />;
+  }
+  if (data.status === "matched") {
+    return (
+      <Reveal
+        room={data}
+        busy={revealMutation.isPending}
+        onSelfie={(selfie) => revealMutation.mutate({ selfie })}
+        onInsta={(insta) => revealMutation.mutate({ insta })}
+        onHome={goHome}
+      />
+    );
+  }
+  if (data.status === "ended") {
+    return (
+      <Centered
+        title="소개팅이 종료되었어요"
+        text="이번 인연은 여기까지예요. 새로운 상대를 만나러 가 볼까요?"
+        onHome={goHome}
+      />
+    );
+  }
+
+  const remainingMs = Date.parse(data.endsAt) - (nowMs + data.offset);
+  const seconds = Math.max(0, Math.ceil(remainingMs / 1000));
+  const clock = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+  // A short margin so the server agrees the 3 minutes are over when O is sent.
+  const timeUp = remainingMs <= -800;
+  const chatOpen = remainingMs > 0;
+
+  const submit = () => {
+    const body = draft.trim();
+    if (!body || !chatOpen) return;
+    setDraft("");
+    sendMutation.mutate(body);
+  };
+
+  return (
+    <div className="flex h-full flex-col bg-stage">
+      <section className="bg-stage-gradient relative h-[42%] shrink-0 overflow-hidden">
+        <div className="absolute top-3 left-3 z-10 flex items-center gap-2">
+          <span
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 font-display text-base",
+              seconds <= 30 ? "bg-primary text-primary-foreground" : "bg-background/90 text-foreground",
+            )}
+          >
+            <Timer className="size-4" aria-hidden />
+            <span aria-label="남은 시간">{clock}</span>
+          </span>
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <button
+                type="button"
+                aria-label="소개팅 나가기"
+                className="flex size-9 items-center justify-center rounded-full bg-background/90 text-foreground"
+              >
+                <LogOut className="size-4" aria-hidden />
+              </button>
+            </AlertDialogTrigger>
+            <AlertDialogContent className="max-w-[340px] rounded-3xl">
+              <AlertDialogHeader>
+                <AlertDialogTitle>소개팅을 끝낼까요?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  나가면 X를 고른 것으로 처리되어 두 사람 모두 소개팅이 종료돼요.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>계속하기</AlertDialogCancel>
+                <AlertDialogAction onClick={() => chooseMutation.mutate("x")}>나가기</AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        </div>
+
+        <div className="flex h-full items-end justify-center">
+          <Avatar config={data.partner.avatar} className="h-[92%] w-auto" />
+        </div>
+        <div className="absolute bottom-7 left-3 rounded-full bg-stage/70 px-3 py-1.5 text-stage-foreground">
+          <span className="font-display text-base">{data.partner.nickname}</span>
+          <span className="ml-2 text-xs opacity-80">{data.partner.mbti}</span>
+        </div>
+
+        <div className="bg-candy absolute top-3 right-3 flex h-28 w-24 flex-col items-center justify-end overflow-hidden rounded-2xl border-2 border-card shadow-pop">
+          <Avatar config={data.me.avatar} className="size-24" />
+          <span className="absolute bottom-1 rounded-full bg-background/85 px-2 text-[11px] text-foreground">
+            나
+          </span>
+        </div>
+      </section>
+
+      <section className="relative -mt-4 flex min-h-0 flex-1 flex-col rounded-t-3xl bg-background">
+        {timeUp ? (
+          <div className="flex flex-1 flex-col items-center justify-center px-6 text-center">
+            {data.myChoice === null ? (
+              <>
+                <h2 className="font-display text-2xl text-foreground">3분이 끝났어요!</h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {data.partner.nickname}님과 얼굴을 공개할까요?
+                </p>
+                <div className="mt-6 grid w-full grid-cols-2 gap-4">
+                  <button
+                    type="button"
+                    aria-label="O 선택"
+                    disabled={chooseMutation.isPending}
+                    onClick={() => chooseMutation.mutate("o")}
+                    className="flex aspect-square items-center justify-center rounded-3xl bg-primary text-primary-foreground shadow-pop disabled:opacity-50"
+                  >
+                    <Circle className="size-20" strokeWidth={3} aria-hidden />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="X 선택"
+                    disabled={chooseMutation.isPending}
+                    onClick={() => chooseMutation.mutate("x")}
+                    className="flex aspect-square items-center justify-center rounded-3xl bg-secondary text-secondary-foreground disabled:opacity-50"
+                  >
+                    <X className="size-20" strokeWidth={3} aria-hidden />
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <h2 className="font-display text-2xl text-foreground">O를 골랐어요</h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {data.partner.nickname}님의 선택을 기다리는 중이에요…
+                </p>
+              </>
+            )}
+          </div>
+        ) : (
+          <>
+            <div ref={listRef} className="min-h-0 flex-1 space-y-2 overflow-y-auto px-4 pt-5 pb-2">
+              {data.messages.length === 0 && (
+                <p className="pt-6 text-center text-sm text-muted-foreground">
+                  먼저 인사를 건네 보세요. 3분 뒤에 O/X를 고르게 돼요.
+                </p>
+              )}
+              {data.messages.map((message) => (
+                <div key={message.id} className={cn("flex", message.mine ? "justify-end" : "justify-start")}>
+                  <p
+                    className={cn(
+                      "max-w-[78%] rounded-2xl px-3.5 py-2 text-[15px] break-words whitespace-pre-wrap",
+                      message.mine
+                        ? "rounded-br-md bg-primary text-primary-foreground"
+                        : "rounded-bl-md bg-secondary text-secondary-foreground",
+                    )}
+                  >
+                    {message.body}
+                  </p>
+                </div>
+              ))}
+            </div>
+            <form
+              className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 border-t border-border px-3 py-3"
+              onSubmit={(event) => {
+                event.preventDefault();
+                submit();
+              }}
+            >
+              <input
+                aria-label="메시지"
+                value={draft}
+                maxLength={300}
+                disabled={!chatOpen}
+                onChange={(e) => setDraft(e.target.value)}
+                placeholder="메시지를 입력하세요"
+                className="min-w-0 rounded-full border-2 border-input bg-card px-4 py-2.5 text-base outline-hidden focus:border-primary"
+              />
+              <button
+                type="submit"
+                aria-label="보내기"
+                disabled={!chatOpen || draft.trim().length === 0}
+                className="flex size-11 items-center justify-center rounded-full bg-primary text-primary-foreground disabled:opacity-40"
+              >
+                <Send className="size-5" aria-hidden />
+              </button>
+            </form>
+          </>
+        )}
+      </section>
+    </div>
+  );
+}
