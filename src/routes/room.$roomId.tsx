@@ -221,7 +221,7 @@ function RoomPage() {
           <CharacterAvatar
             store={partnerFace}
             config={data.partner.avatar}
-            className="h-[88%] max-h-[640px] w-auto"
+            className="h-[88%] max-h-[640px] w-full"
           />
         </div>
         <div className="absolute bottom-5 left-4 rounded-full bg-stage/70 px-4 py-2 text-stage-foreground">
