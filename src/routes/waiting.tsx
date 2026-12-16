@@ -3,7 +3,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
 
-import { Avatar } from "@/components/Avatar";
+import { CharacterAvatar } from "@/components/CharacterAvatar";
 import { DEFAULT_AVATAR, type AvatarConfig } from "@/lib/dating";
 import { joinQueue, leaveQueue } from "@/lib/dating.functions";
 import { readProfile, useToken } from "@/lib/session";
@@ -13,7 +13,10 @@ export const Route = createFileRoute("/waiting")({
   head: () => ({
     meta: [
       { title: "상대를 찾는 중 — 두근아바타" },
-      { name: "description", content: "소개팅 상대를 기다리는 중이에요. 두 명이 모이면 바로 시작돼요." },
+      {
+        name: "description",
+        content: "소개팅 상대를 기다리는 중이에요. 두 명이 모이면 바로 시작돼요.",
+      },
       { property: "og:title", content: "상대를 찾는 중 — 두근아바타" },
       { property: "og:description", content: "두 명이 모이면 1:1 소개팅이 바로 시작돼요." },
       { property: "og:type", content: "website" },
@@ -64,7 +67,7 @@ function Waiting() {
       <div className="relative flex size-56 items-center justify-center">
         <span className="absolute inset-0 rounded-full bg-primary/25 motion-safe:animate-ping" />
         <div className="relative flex size-48 items-end justify-center overflow-hidden rounded-full border-4 border-card bg-card shadow-pop">
-          <Avatar config={avatar} className="size-44" />
+          <CharacterAvatar config={avatar} className="size-44" />
         </div>
       </div>
       <h1 className="mt-8 font-display text-2xl text-foreground">두근두근, 상대를 찾는 중…</h1>

@@ -5,9 +5,11 @@ import { Heart } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
-import { Avatar } from "@/components/Avatar";
+import { CharacterAvatar, CharacterCredit } from "@/components/CharacterAvatar";
+import { useLive2DAvailability } from "@/lib/live2d-availability";
 import {
   ACCESSORIES,
+  CHARACTERS,
   DEFAULT_AVATAR,
   EYES,
   HAIR_COLORS,
@@ -86,6 +88,9 @@ function Index() {
   const [nickname, setNickname] = useState("");
   const [mbti, setMbti] = useState("ENFP");
   const [avatar, setAvatar] = useState<AvatarConfig>(DEFAULT_AVATAR);
+  const live2d = useLive2DAvailability();
+  // Live2D characters appear only where their files are installed (scripts/setup-live2d.py).
+  const characters = CHARACTERS.filter((c) => c.id === "svg" || live2d[c.id] === true);
 
   useEffect(() => {
     const saved = readProfile();
@@ -121,8 +126,9 @@ function Index() {
         </header>
 
         <div className="mt-8 flex size-64 items-end justify-center overflow-hidden rounded-full border-4 border-card bg-card shadow-pop lg:size-80">
-          <Avatar config={avatar} className="size-60 lg:size-76" />
+          <CharacterAvatar config={avatar} className="size-60 lg:size-76" />
         </div>
+        <CharacterCredit config={avatar} className="mt-3 max-w-72 text-center" />
       </aside>
 
       <main className="flex flex-col md:min-h-0">
@@ -166,52 +172,74 @@ function Index() {
             </div>
           </Section>
 
-          <Section title="머리색">
-            <div className="flex flex-wrap gap-3">
-              {HAIR_COLORS.map((color) => (
-                <button
-                  key={color.id}
-                  type="button"
-                  aria-label={`머리색 ${color.label}`}
-                  aria-pressed={avatar.hair === color.id}
-                  onClick={() => setAvatar((a) => ({ ...a, hair: color.id }))}
-                  style={{ backgroundColor: color.hex }}
-                  className={cn(
-                    "size-10 rounded-full border-2 border-card outline-2 outline-offset-2 transition-transform",
-                    avatar.hair === color.id ? "scale-110 outline-primary" : "outline-transparent",
-                  )}
-                />
-              ))}
-            </div>
-          </Section>
+          {characters.length > 1 && (
+            <Section title="캐릭터">
+              <div className="flex flex-wrap gap-2">
+                {characters.map((item) => (
+                  <Chip
+                    key={item.id}
+                    selected={avatar.character === item.id}
+                    onClick={() => setAvatar((a) => ({ ...a, character: item.id }))}
+                  >
+                    {item.label}
+                  </Chip>
+                ))}
+              </div>
+            </Section>
+          )}
 
-          <Section title="눈 모양">
-            <div className="flex flex-wrap gap-2">
-              {EYES.map((eye) => (
-                <Chip
-                  key={eye.id}
-                  selected={avatar.eyes === eye.id}
-                  onClick={() => setAvatar((a) => ({ ...a, eyes: eye.id }))}
-                >
-                  {eye.label}
-                </Chip>
-              ))}
-            </div>
-          </Section>
+          {(avatar.character === "svg" || live2d[avatar.character] === false) && (
+            <>
+              <Section title="머리색">
+                <div className="flex flex-wrap gap-3">
+                  {HAIR_COLORS.map((color) => (
+                    <button
+                      key={color.id}
+                      type="button"
+                      aria-label={`머리색 ${color.label}`}
+                      aria-pressed={avatar.hair === color.id}
+                      onClick={() => setAvatar((a) => ({ ...a, hair: color.id }))}
+                      style={{ backgroundColor: color.hex }}
+                      className={cn(
+                        "size-10 rounded-full border-2 border-card outline-2 outline-offset-2 transition-transform",
+                        avatar.hair === color.id
+                          ? "scale-110 outline-primary"
+                          : "outline-transparent",
+                      )}
+                    />
+                  ))}
+                </div>
+              </Section>
 
-          <Section title="악세서리">
-            <div className="flex flex-wrap gap-2">
-              {ACCESSORIES.map((item) => (
-                <Chip
-                  key={item.id}
-                  selected={avatar.accessory === item.id}
-                  onClick={() => setAvatar((a) => ({ ...a, accessory: item.id }))}
-                >
-                  {item.label}
-                </Chip>
-              ))}
-            </div>
-          </Section>
+              <Section title="눈 모양">
+                <div className="flex flex-wrap gap-2">
+                  {EYES.map((eye) => (
+                    <Chip
+                      key={eye.id}
+                      selected={avatar.eyes === eye.id}
+                      onClick={() => setAvatar((a) => ({ ...a, eyes: eye.id }))}
+                    >
+                      {eye.label}
+                    </Chip>
+                  ))}
+                </div>
+              </Section>
+
+              <Section title="악세서리">
+                <div className="flex flex-wrap gap-2">
+                  {ACCESSORIES.map((item) => (
+                    <Chip
+                      key={item.id}
+                      selected={avatar.accessory === item.id}
+                      onClick={() => setAvatar((a) => ({ ...a, accessory: item.id }))}
+                    >
+                      {item.label}
+                    </Chip>
+                  ))}
+                </div>
+              </Section>
+            </>
+          )}
         </div>
 
         <div className="sticky bottom-0 z-10 border-t border-border bg-background px-8 py-4 md:px-12">
