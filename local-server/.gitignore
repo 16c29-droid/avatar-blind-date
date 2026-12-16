@@ -1,0 +1,5 @@
+# Copied from drizzle/migrations by start.sh; drizzle/ is the source of truth.
+supabase/migrations/
+supabase/.temp/
+supabase/.branches/
+.build-stamp

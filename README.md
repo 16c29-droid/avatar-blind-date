@@ -30,3 +30,8 @@ cd <repository-name>
 npm i
 npm run dev
 ```
+
+## Running everything on one computer
+
+To run the app, its database and HTTPS for phones on a single machine (no Lovable Cloud),
+for example at an event, see [`local-server/README.md`](local-server/README.md).

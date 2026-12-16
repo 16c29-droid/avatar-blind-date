@@ -1,0 +1,31 @@
+# HTTPS front door for running the whole app on one computer (see local-server/README.md).
+# Phones need HTTPS for the camera, and one origin for both the app and Supabase.
+{
+	# Only the HTTPS port; no port-80 redirect (that would need root).
+	auto_https disable_redirects
+	# Caddy's own local CA; it is not installed into this computer's trust store.
+	skip_install_trust
+	admin localhost:{$CADDY_ADMIN_PORT:2019}
+}
+
+https://{$LAN_IP}:{$HTTPS_PORT:8443}, https://localhost:{$HTTPS_PORT:8443} {
+	tls internal
+
+	# Root certificate of Caddy's local CA, for phones that want to trust it.
+	handle /local-ca.crt {
+		root * {$CADDY_CA_DIR}
+		rewrite * /root.crt
+		header Content-Type application/x-x509-ca-cert
+		file_server
+	}
+
+	# Supabase REST + Realtime (websocket) under /sb, so the browser talks to one origin.
+	handle_path /sb/* {
+		reverse_proxy 127.0.0.1:{$SUPABASE_API_PORT:54321}
+	}
+
+	# The app itself (nitro node-server build).
+	handle {
+		reverse_proxy 127.0.0.1:{$APP_PORT:3000}
+	}
+}
