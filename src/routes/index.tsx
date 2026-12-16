@@ -125,8 +125,8 @@ function Index() {
         </div>
       </aside>
 
-      <main className="flex min-h-0 flex-col">
-        <div className="mx-auto min-h-0 w-full max-w-2xl flex-1 px-8 pt-2 pb-6 md:overflow-y-auto md:px-12 md:pt-6">
+      <main className="flex flex-col md:min-h-0">
+        <div className="mx-auto w-full max-w-2xl flex-1 px-8 pt-2 pb-6 md:min-h-0 md:overflow-y-auto md:px-12 md:pt-6">
           <Section title="닉네임">
             <input
               aria-label="닉네임"
@@ -214,7 +214,7 @@ function Index() {
           </Section>
         </div>
 
-        <div className="border-t border-border bg-background px-8 py-4 md:px-12">
+        <div className="sticky bottom-0 z-10 border-t border-border bg-background px-8 py-4 md:px-12">
           <button
             type="button"
             disabled={nickname.trim().length === 0 || start.isPending}
