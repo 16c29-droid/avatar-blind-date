@@ -10,12 +10,18 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as FaceTestRouteImport } from './routes/face-test'
 import { Route as WaitingRouteImport } from './routes/waiting'
 import { Route as RoomRoomIdRouteImport } from './routes/room.$roomId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FaceTestRoute = FaceTestRouteImport.update({
+  id: '/face-test',
+  path: '/face-test',
   getParentRoute: () => rootRouteImport,
 } as any)
 const WaitingRoute = WaitingRouteImport.update({
@@ -31,30 +37,34 @@ const RoomRoomIdRoute = RoomRoomIdRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/face-test': typeof FaceTestRoute
   '/waiting': typeof WaitingRoute
   '/room/$roomId': typeof RoomRoomIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/face-test': typeof FaceTestRoute
   '/waiting': typeof WaitingRoute
   '/room/$roomId': typeof RoomRoomIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/face-test': typeof FaceTestRoute
   '/waiting': typeof WaitingRoute
   '/room/$roomId': typeof RoomRoomIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/waiting' | '/room/$roomId'
+  fullPaths: '/' | '/face-test' | '/waiting' | '/room/$roomId'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/waiting' | '/room/$roomId'
-  id: '__root__' | '/' | '/waiting' | '/room/$roomId'
+  to: '/' | '/face-test' | '/waiting' | '/room/$roomId'
+  id: '__root__' | '/' | '/face-test' | '/waiting' | '/room/$roomId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  FaceTestRoute: typeof FaceTestRoute
   WaitingRoute: typeof WaitingRoute
   RoomRoomIdRoute: typeof RoomRoomIdRoute
 }
@@ -66,6 +76,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/face-test': {
+      id: '/face-test'
+      path: '/face-test'
+      fullPath: '/face-test'
+      preLoaderRoute: typeof FaceTestRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/waiting': {
@@ -87,6 +104,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  FaceTestRoute: FaceTestRoute,
   WaitingRoute: WaitingRoute,
   RoomRoomIdRoute: RoomRoomIdRoute,
 }

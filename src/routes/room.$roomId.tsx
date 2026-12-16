@@ -5,7 +5,7 @@ import { Circle, LogOut, Send, Timer, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
-import { LiveAvatar } from "@/components/Avatar";
+import { CharacterAvatar } from "@/components/CharacterAvatar";
 import { FaceLink } from "@/components/FaceLink";
 import { Reveal } from "@/components/Reveal";
 import {
@@ -132,7 +132,13 @@ function RoomPage() {
   }
   const data = room.data;
   if (data === null) {
-    return <Centered title="대화방을 찾을 수 없어요" text="이미 끝났거나 내 방이 아니에요." onHome={goHome} />;
+    return (
+      <Centered
+        title="대화방을 찾을 수 없어요"
+        text="이미 끝났거나 내 방이 아니에요."
+        onHome={goHome}
+      />
+    );
   }
   if (data.status === "matched") {
     return (
@@ -176,7 +182,9 @@ function RoomPage() {
           <span
             className={cn(
               "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 font-display text-base",
-              seconds <= 30 ? "bg-primary text-primary-foreground" : "bg-background/90 text-foreground",
+              seconds <= 30
+                ? "bg-primary text-primary-foreground"
+                : "bg-background/90 text-foreground",
             )}
           >
             <Timer className="size-4" aria-hidden />
@@ -201,14 +209,16 @@ function RoomPage() {
               </AlertDialogHeader>
               <AlertDialogFooter>
                 <AlertDialogCancel>계속하기</AlertDialogCancel>
-                <AlertDialogAction onClick={() => chooseMutation.mutate("x")}>나가기</AlertDialogAction>
+                <AlertDialogAction onClick={() => chooseMutation.mutate("x")}>
+                  나가기
+                </AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>
           </AlertDialog>
         </div>
 
         <div className="flex h-full items-end justify-center">
-          <LiveAvatar
+          <CharacterAvatar
             store={partnerFace}
             config={data.partner.avatar}
             className="h-[88%] max-h-[640px] w-auto"
@@ -220,7 +230,7 @@ function RoomPage() {
         </div>
 
         <div className="bg-candy absolute top-4 right-4 flex h-32 w-28 flex-col items-center justify-end overflow-hidden rounded-2xl border-2 border-card shadow-pop md:h-52 md:w-44">
-          <LiveAvatar store={myFace} config={data.me.avatar} className="size-28 md:size-44" />
+          <CharacterAvatar store={myFace} config={data.me.avatar} className="size-28 md:size-44" />
           <div className="absolute top-1.5 left-1.5">
             <FaceLink roomId={roomId} mine={myFace} partner={partnerFace} />
           </div>
@@ -278,7 +288,10 @@ function RoomPage() {
                 </p>
               )}
               {data.messages.map((message) => (
-                <div key={message.id} className={cn("flex", message.mine ? "justify-end" : "justify-start")}>
+                <div
+                  key={message.id}
+                  className={cn("flex", message.mine ? "justify-end" : "justify-start")}
+                >
                   <p
                     className={cn(
                       "max-w-[78%] rounded-2xl px-3.5 py-2 text-[15px] break-words whitespace-pre-wrap",

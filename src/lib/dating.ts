@@ -28,13 +28,28 @@ export const ACCESSORIES = [
   { id: "crown", label: "왕관" },
 ] as const;
 
+/** "svg" is the hand-made avatar below; the others are Live2D models (src/lib/live2d-models.ts). */
+export const CHARACTERS = [
+  { id: "svg", label: "직접 꾸미기" },
+  { id: "dafeiyu", label: "DeepSeek짱" },
+  { id: "miku", label: "미쿠" },
+] as const;
+export type CharacterId = (typeof CHARACTERS)[number]["id"];
+
 export const avatarSchema = z.object({
+  // Profiles saved before characters existed have no field: they are the SVG avatar.
+  character: z.enum(["svg", "dafeiyu", "miku"]).default("svg"),
   hair: z.enum(["black", "brown", "blonde", "pink", "blue", "purple", "mint", "white"]),
   eyes: z.enum(["round", "sparkle", "smile", "wink", "sleepy"]),
   accessory: z.enum(["none", "cat", "glasses", "ribbon", "headphones", "crown"]),
 });
 export type AvatarConfig = z.infer<typeof avatarSchema>;
-export const DEFAULT_AVATAR: AvatarConfig = { hair: "pink", eyes: "sparkle", accessory: "cat" };
+export const DEFAULT_AVATAR: AvatarConfig = {
+  character: "svg",
+  hair: "pink",
+  eyes: "sparkle",
+  accessory: "cat",
+};
 
 export const MBTI_PATTERN = /^[EI][NS][TF][JP]$/;
 export const INSTA_PATTERN = /^[A-Za-z0-9._]{1,30}$/;
