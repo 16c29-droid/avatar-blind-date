@@ -9,11 +9,10 @@ import { Avatar } from "@/components/Avatar";
 import {
   ACCESSORIES,
   DEFAULT_AVATAR,
+  EYES,
   HAIR_COLORS,
-  HAIR_STYLES,
   MBTI_PATTERN,
   NICKNAME_MAX,
-  SKIN_TONES,
   type AvatarConfig,
 } from "@/lib/dating";
 import { saveProfile } from "@/lib/dating.functions";
@@ -186,40 +185,18 @@ function Index() {
             </div>
           </Section>
 
-          <Section title="머리 스타일">
+          <Section title="눈 모양">
             <div className="flex flex-wrap gap-2">
-              {HAIR_STYLES.map((item) => (
+              {EYES.map((eye) => (
                 <Chip
-                  key={item.id}
-                  selected={avatar.style === item.id}
-                  onClick={() => setAvatar((a) => ({ ...a, style: item.id }))}
+                  key={eye.id}
+                  selected={avatar.eyes === eye.id}
+                  onClick={() => setAvatar((a) => ({ ...a, eyes: eye.id }))}
                 >
-                  {item.label}
+                  {eye.label}
                 </Chip>
               ))}
             </div>
-          </Section>
-
-          <Section title="피부색">
-            <div className="flex flex-wrap gap-3">
-              {SKIN_TONES.map((tone) => (
-                <button
-                  key={tone.id}
-                  type="button"
-                  aria-label={`피부색 ${tone.label}`}
-                  aria-pressed={avatar.skin === tone.id}
-                  onClick={() => setAvatar((a) => ({ ...a, skin: tone.id }))}
-                  style={{ backgroundColor: tone.hex }}
-                  className={cn(
-                    "size-10 rounded-full border-2 border-card outline-2 outline-offset-2 transition-transform",
-                    avatar.skin === tone.id ? "scale-110 outline-primary" : "outline-transparent",
-                  )}
-                />
-              ))}
-            </div>
-            <p className="mt-2 text-sm text-muted-foreground">
-              눈·눈썹·입은 고르지 않아요. 대화방에서 내 표정을 그대로 따라 움직여요.
-            </p>
           </Section>
 
           <Section title="악세서리">

@@ -5,8 +5,8 @@ import { Circle, LogOut, Send, Timer, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
+import { LiveAvatar } from "@/components/Avatar";
 import { FaceLink } from "@/components/FaceLink";
-import { FaceView } from "@/components/FaceView";
 import { Reveal } from "@/components/Reveal";
 import {
   AlertDialog,
@@ -162,11 +162,6 @@ function RoomPage() {
   const timeUp = remainingMs <= -800;
   const chatOpen = remainingMs > 0;
 
-  const lastFrom = (mine: boolean) =>
-    [...data.messages].reverse().find((message) => message.mine === mine) ?? null;
-  const partnerLast = lastFrom(false);
-  const myLast = lastFrom(true);
-
   const submit = () => {
     const body = draft.trim();
     if (!body || !chatOpen) return;
@@ -212,33 +207,25 @@ function RoomPage() {
           </AlertDialog>
         </div>
 
-        <FaceView
-          variant="stage"
-          store={partnerFace}
-          config={data.partner.avatar}
-          stream={null}
-          bubbleId={partnerLast?.id ?? null}
-          bubbleBody={partnerLast?.body ?? ""}
-        />
-        <div className="absolute bottom-5 left-4 rounded-full bg-stage/70 px-5 py-2.5 text-stage-foreground">
-          <span className="font-display text-3xl">{data.partner.nickname}</span>
-          <span className="ml-2 text-base opacity-80">{data.partner.mbti}</span>
+        <div className="flex h-full items-end justify-center">
+          <LiveAvatar
+            store={partnerFace}
+            config={data.partner.avatar}
+            className="h-[88%] max-h-[640px] w-auto"
+          />
+        </div>
+        <div className="absolute bottom-5 left-4 rounded-full bg-stage/70 px-4 py-2 text-stage-foreground">
+          <span className="font-display text-xl">{data.partner.nickname}</span>
+          <span className="ml-2 text-xs opacity-80">{data.partner.mbti}</span>
         </div>
 
         <div className="bg-candy absolute top-4 right-4 flex h-32 w-28 flex-col items-center justify-end overflow-hidden rounded-2xl border-2 border-card shadow-pop md:h-52 md:w-44">
-          <FaceView
-            variant="tile"
-            store={myFace}
-            config={data.me.avatar}
-            stream={null}
-            bubbleId={myLast?.id ?? null}
-            bubbleBody={myLast?.body ?? ""}
-          />
+          <LiveAvatar store={myFace} config={data.me.avatar} className="size-28 md:size-44" />
           <div className="absolute top-1.5 left-1.5">
             <FaceLink roomId={roomId} mine={myFace} partner={partnerFace} />
           </div>
-          <span className="absolute bottom-1 max-w-[92%] truncate rounded-full bg-background/85 px-2.5 py-0.5 font-display text-sm text-foreground">
-            {data.me.nickname} (나)
+          <span className="absolute bottom-1 rounded-full bg-background/85 px-2 text-xs text-foreground">
+            나
           </span>
         </div>
       </section>
@@ -291,13 +278,7 @@ function RoomPage() {
                 </p>
               )}
               {data.messages.map((message) => (
-                <div
-                  key={message.id}
-                  className={cn("flex flex-col", message.mine ? "items-end" : "items-start")}
-                >
-                  <span className="mb-0.5 px-1.5 font-display text-sm text-muted-foreground">
-                    {message.mine ? data.me.nickname : data.partner.nickname}
-                  </span>
+                <div key={message.id} className={cn("flex", message.mine ? "justify-end" : "justify-start")}>
                   <p
                     className={cn(
                       "max-w-[78%] rounded-2xl px-3.5 py-2 text-[15px] break-words whitespace-pre-wrap",
