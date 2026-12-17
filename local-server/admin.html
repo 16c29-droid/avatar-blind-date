@@ -104,6 +104,16 @@
   .bubble .meta { display: block; font-size: 11px; color: var(--muted); margin-bottom: 2px; }
   .maint { background: #fff4d6; color: #7a5200; border-bottom: 1px solid #f0d58a; padding: 10px 24px; font-size: 14px; }
   .maint button, #maint-on { margin-left: 8px; border: 0; border-radius: 999px; padding: 4px 12px; cursor: pointer; background: #3a2a4a; color: #fff; }
+  .notice-form { display: flex; gap: 8px; flex-wrap: wrap; }
+  .notice-form input { flex: 1; min-width: 240px; padding: 9px 12px; border: 1px solid var(--line, #ddd); border-radius: 10px; font: inherit; }
+  .notice-form select, .notice-form button { padding: 8px 14px; border-radius: 10px; border: 0; font: inherit; cursor: pointer; }
+  .notice-form button[type=submit] { background: #3a2a4a; color: #fff; }
+  .notice-form .ghost { background: var(--bg); }
+  .livechats { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
+  .livechat { border: 1px solid var(--line, #eee); border-radius: 14px; padding: 10px 12px; }
+  .livechat h3 { margin: 0 0 6px; font-size: 14px; display: flex; justify-content: space-between; gap: 8px; }
+  .livechat h3 small { color: var(--muted); font-weight: normal; }
+  .livechat .chat { max-height: 260px; overflow-y: auto; }
   .error-box { color: var(--red); background: var(--red-soft); border-radius: 10px; padding: 10px 12px; }
 </style>
 </head>
@@ -131,6 +141,27 @@
   </section>
 
   <div class="span-12 kpis" id="kpis"></div>
+
+  <section class="span-12">
+    <h2>전체 공지 <small>지금 사이트를 열어 둔 모든 휴대폰 화면 위쪽에 떠요</small></h2>
+    <form id="notice-form" class="notice-form">
+      <input id="notice-text" maxlength="300" placeholder="예) 5분 뒤 부스 이벤트가 시작돼요!" autocomplete="off">
+      <select id="notice-min" aria-label="표시 시간">
+        <option value="1">1분</option>
+        <option value="3" selected>3분</option>
+        <option value="10">10분</option>
+        <option value="0">끌 때까지</option>
+      </select>
+      <button type="submit">보내기</button>
+      <button type="button" id="notice-clear" class="ghost">공지 내리기</button>
+    </form>
+    <p class="hint" id="notice-state"></p>
+  </section>
+
+  <section class="span-12">
+    <h2>실시간 채팅 <small id="livechat-count"></small> <small>· 진행 중인 방의 대화가 바로바로 보여요</small></h2>
+    <div class="livechats" id="livechats"></div>
+  </section>
 
   <section class="span-8">
     <h2>진행 중인 데이트 <small id="live-count"></small> <small>· 줄을 누르면 대화 보기</small></h2>
@@ -337,8 +368,60 @@ async function setMaintenance(on) {
 $("maint-on").addEventListener("click", () => setMaintenance(true));
 $("maint-off").addEventListener("click", () => setMaintenance(false));
 
+$("notice-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const text = $("notice-text").value.trim();
+  if (!text) return;
+  const minutes = Number($("notice-min").value) || null;
+  const res = await fetch("/api/notice", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text, minutes }) });
+  if (res.ok) $("notice-text").value = "";
+  else alert("공지를 보내지 못했어요: " + (await res.text()));
+  await refresh();
+});
+$("notice-clear").addEventListener("click", async () => {
+  await fetch("/api/notice", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: "" }) });
+  await refresh();
+});
+
+function renderNotice(n, log) {
+  const now = `지금 공지: ${n ? `<b>${esc(n.text)}</b> · ${n.until ? `${hm(n.until)}까지` : "끌 때까지"}` : "없음"}`;
+  const past = (log || []).slice(0, 5).map((x) => `${hm(x.at)} ${esc(x.text)}`).join(" · ");
+  $("notice-state").innerHTML = now + (past ? `<br>최근 보낸 공지: ${past}` : "");
+}
+
+const liveScroll = {};
+function renderLiveChats(list, now) {
+  $("livechat-count").textContent = `${list.length}개 방`;
+  const box = $("livechats");
+  // Keep each room's scroll position: stick to the bottom unless the reader scrolled up.
+  for (const el of box.querySelectorAll(".chat[data-room]")) {
+    liveScroll[el.dataset.room] = el.scrollHeight - el.scrollTop - el.clientHeight < 30 ? "bottom" : el.scrollTop;
+  }
+  if (!list.length) {
+    box.innerHTML = `<p class="hint">지금 진행 중인 대화가 없어요.</p>`;
+    return;
+  }
+  box.innerHTML = list.map((r) => {
+    const left = Math.max(0, Math.ceil((new Date(r.ends_at) - now) / 1000));
+    const clock = r.state === "chatting" ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")} 남음` : "O/X 고르는 중";
+    const msgs = r.messages.length
+      ? r.messages.map((m) => `<div class="bubble ${m.side}"><span class="meta">${esc(m.side === "a" ? r.a_nick : r.b_nick)} · ${hm(m.at)}</span>${esc(m.body)}</div>`).join("")
+      : `<p class="hint">아직 메시지가 없어요.</p>`;
+    return `<div class="livechat">
+      <h3><span>${esc(r.a_nick)} ♥ ${esc(r.b_nick)}</span><small>${clock}</small></h3>
+      <div class="chat" data-room="${esc(r.id)}">${msgs}</div>
+    </div>`;
+  }).join("");
+  for (const el of box.querySelectorAll(".chat[data-room]")) {
+    const keep = liveScroll[el.dataset.room];
+    el.scrollTop = keep === undefined || keep === "bottom" ? el.scrollHeight : keep;
+  }
+}
+
 function render() {
   if (!last) return;
+  renderNotice(last.notice, last.noticeLog);
+  renderLiveChats(last.live || [], new Date(Date.now() + skew));
   $("maint").hidden = !last.maintenance;
   $("maint-on").disabled = !!last.maintenance;
   const now = new Date(Date.now() + skew);

@@ -124,9 +124,10 @@ say "starting the app on 127.0.0.1:$APP_PORT"
     exec bun .output/server/index.mjs) &
 app_pid=$!
 
-# Admin page: 127.0.0.1 only, read-only (see admin.ts).
+# Admin page: 127.0.0.1 only; reads the database, sends notices (see admin.ts).
 (cd "$here" &&
   API_URL="$API_URL" DB_URL="$DB_URL" PUBLIC_URL="$public_url" SERVER_LOG="$log_file" \
+  SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" \
     exec bun admin.ts) &
 admin_pid=$!
 trap 'kill "$app_pid" "$admin_pid" 2>/dev/null || true' EXIT INT TERM

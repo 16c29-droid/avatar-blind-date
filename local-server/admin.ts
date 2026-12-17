@@ -1,7 +1,8 @@
 // Admin page for the one-computer setup: site addresses, service health, live dates,
 // results, an event timeline, the server log, and each room's chat and selfies.
 // Started by start.sh and bound to 127.0.0.1 only, so phones on the Wi-Fi cannot
-// open it. It never writes to the database.
+// open it. It never writes to the database; it can send a notice to every open page
+// (a realtime broadcast, see src/components/AnnouncementBanner.tsx).
 //
 // It also archives every chat message and every revealed selfie into logs/
 // (chat/<date>.log, photos/<date>/*.jpg) as they happen, so the record survives a
@@ -20,6 +21,7 @@ const LOG_DIR = `${import.meta.dir}/logs`;
 // While this file exists, Caddy shows phones maintenance.html instead of the app.
 const MAINTENANCE_FLAG = `${LOG_DIR}/MAINTENANCE`;
 const maintenanceOn = () => existsSync(MAINTENANCE_FLAG);
+const SERVICE_ROLE_KEY = process.env.SERVICE_ROLE_KEY ?? "";
 const LOG_FILE = process.env.SERVER_LOG ?? `${LOG_DIR}/server.log`;
 const db = new SQL(process.env.DB_URL ?? "postgresql://postgres:postgres@127.0.0.1:54322/postgres");
 
@@ -294,6 +296,84 @@ await mkdir(LOG_DIR, { recursive: true });
 void archive();
 setInterval(() => void archive(), 5000);
 
+// --- notices to every open page -------------------------------------------------------
+// The active notice is broadcast again every few seconds with the time it has left, so
+// pages opened after it was sent still show it.
+type Notice = { id: string; text: string; sentAt: number; until: number | null };
+let notice: Notice | null = null;
+const noticeLog: { at: string; text: string }[] = [];
+
+async function broadcast(payload: Record<string, unknown>) {
+  const res = await fetch(`${API_URL}/realtime/v1/api/broadcast`, {
+    method: "POST",
+    headers: {
+      apikey: SERVICE_ROLE_KEY,
+      authorization: `Bearer ${SERVICE_ROLE_KEY}`,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({ messages: [{ topic: "announce", event: "announce", payload, private: false }] }),
+  });
+  if (!res.ok) throw new Error(`broadcast ${res.status}`);
+}
+
+function noticePayload(n: Notice) {
+  const left = n.until === null ? 15 : Math.max(0, Math.round((n.until - Date.now()) / 1000));
+  return { id: n.id, text: n.text, ttl: Math.min(left, 15) };
+}
+
+setInterval(() => {
+  if (!notice) return;
+  if (notice.until !== null && Date.now() >= notice.until) {
+    notice = null;
+    return;
+  }
+  void broadcast(noticePayload(notice)).catch((e: unknown) => console.error("[admin] notice:", e));
+}, 5000);
+
+async function setNotice(text: string, minutes: number | null) {
+  if (!text) {
+    notice = null;
+    await broadcast({ id: crypto.randomUUID(), text: "" });
+    return;
+  }
+  notice = {
+    id: crypto.randomUUID(),
+    text,
+    sentAt: Date.now(),
+    until: minutes === null ? null : Date.now() + minutes * 60_000,
+  };
+  noticeLog.unshift({ at: new Date().toISOString(), text });
+  noticeLog.length = Math.min(noticeLog.length, 20);
+  await broadcast(noticePayload(notice));
+}
+
+// Rooms whose date is on (chatting or choosing), each with its whole chat so far.
+async function liveChats() {
+  const rooms = await db`
+    select r.id, r.created_at, r.ends_at, now() as now, r.a_id, r.b_id,
+           a.nickname as a_nick, a.mbti as a_mbti, a.avatar->>'character' as a_char,
+           b.nickname as b_nick, b.mbti as b_mbti, b.avatar->>'character' as b_char,
+           case when now() < r.ends_at then 'chatting' else 'choosing' end as state
+    from rooms r join players a on a.id = r.a_id join players b on b.id = r.b_id
+    where r.status = 'chat' and now() < r.ends_at + interval '60 seconds'
+    order by r.created_at`;
+  if (!rooms.length) return [];
+  const ids = rooms.map((r: { id: string }) => r.id);
+  const msgs = await db`
+    select room_id, sender_id, body, created_at as at from messages
+    where room_id in ${db(ids)} order by id`;
+  return rooms.map(({ a_id, b_id: _b, ...r }: Record<string, unknown>) => ({
+    ...r,
+    messages: msgs
+      .filter((m: { room_id: string }) => m.room_id === r.id)
+      .map((m: { sender_id: string; body: string; at: string }) => ({
+        side: m.sender_id === a_id ? "a" : "b",
+        body: m.body,
+        at: m.at,
+      })),
+  }));
+}
+
 // One room's transcript and selfies, for the admin page's room panel.
 async function room(id: string) {
   const [r] = await db`
@@ -331,11 +411,24 @@ Bun.serve({
       } else rmSync(MAINTENANCE_FLAG, { force: true });
       return Response.json({ maintenance: maintenanceOn() });
     }
+    if (pathname === "/api/notice" && req.method === "POST") {
+      if (req.headers.get("content-type") !== "application/json") return new Response("bad request", { status: 400 });
+      const body = (await req.json().catch(() => null)) as { text?: unknown; minutes?: unknown } | null;
+      const text = typeof body?.text === "string" ? body.text.trim().slice(0, 300) : "";
+      const minutes = typeof body?.minutes === "number" && body.minutes > 0 ? body.minutes : null;
+      try {
+        await setNotice(text, minutes);
+      } catch (e) {
+        return Response.json({ error: String(e) }, { status: 502 });
+      }
+      return Response.json({ ok: true });
+    }
     if (pathname === "/api/state") {
-      const [h, d, log] = await Promise.all([
+      const [h, d, log, live] = await Promise.all([
         health(),
         dating().catch((e: unknown) => ({ error: String(e) })),
         serverLog(),
+        liveChats().catch(() => []),
       ]);
       return Response.json(
         {
@@ -346,6 +439,9 @@ Bun.serve({
           log,
           logDir: LOG_DIR,
           maintenance: maintenanceOn(),
+          notice: notice && { text: notice.text, sentAt: notice.sentAt, until: notice.until },
+          noticeLog,
+          live,
         },
         { headers: { "cache-control": "no-store" } },
       );

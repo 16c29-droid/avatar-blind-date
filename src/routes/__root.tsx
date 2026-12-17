@@ -11,6 +11,7 @@ import {
 import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
+import { AnnouncementBanner } from "@/components/AnnouncementBanner";
 import { Toaster } from "@/components/ui/sonner";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 
@@ -83,9 +84,17 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "두근아바타 — 아바타로 만나는 3분 소개팅" },
-      { name: "description", content: "귀여운 아바타로 3분 동안 대화하고, 서로 마음이 통하면 얼굴을 공개하는 1:1 소개팅." },
-            { property: "og:title", content: "두근아바타" },
-      { property: "og:description", content: "귀여운 아바타로 3분 동안 대화하고, 서로 마음이 통하면 얼굴을 공개하는 1:1 소개팅." },
+      {
+        name: "description",
+        content:
+          "귀여운 아바타로 3분 동안 대화하고, 서로 마음이 통하면 얼굴을 공개하는 1:1 소개팅.",
+      },
+      { property: "og:title", content: "두근아바타" },
+      {
+        property: "og:description",
+        content:
+          "귀여운 아바타로 3분 동안 대화하고, 서로 마음이 통하면 얼굴을 공개하는 1:1 소개팅.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -132,6 +141,7 @@ function RootComponent() {
       <div className="h-dvh w-full overflow-hidden bg-background">
         <Outlet />
       </div>
+      <AnnouncementBanner />
       <Toaster position="top-center" />
     </QueryClientProvider>
   );
