@@ -98,6 +98,7 @@ async function dating() {
     select p.nickname, p.mbti, p.avatar->>'character' as character, q.joined_at, q.last_seen,
            q.last_seen > now() - interval '12 seconds' as active
     from queue q join players p on p.id = q.player_id
+    where q.last_seen > now() - interval '2 minutes'
     order by q.joined_at`;
 
   // One row per room with derived state; "live" covers the 3 minutes plus the
@@ -159,7 +160,7 @@ async function serverLog(lines = 250) {
           /* not JSON after all */
         }
       }
-      const level = /error|fail|missing/i.test(line) ? "error" : /warn/i.test(line) ? "warn" : "info";
+      const level = /\b(error|failed|missing)\b/i.test(line) ? "error" : /\bwarn(ing)?:/i.test(line) ? "warn" : "info";
       return { level, ts: "", text: line };
     });
 }
