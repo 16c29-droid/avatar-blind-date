@@ -8,6 +8,12 @@ import { createExprStore, useExpr, type Expr } from "@/lib/expression";
 import { startFaceTracker, type TrackerStatus } from "@/lib/face-tracker";
 import { FRAME_FULL, LIVE2D_MODELS } from "@/lib/live2d-models";
 
+const VIEWS = [
+  { id: "face", label: "얼굴만" },
+  { id: "upper", label: "상체까지" },
+  { id: "full", label: "전신" },
+] as const;
+
 // Local test bench: camera → expression → SVG and Live2D avatars. Nothing is sent anywhere.
 export const Route = createFileRoute("/face-test")({
   head: () => ({ meta: [{ title: "표정 인식 테스트" }, { name: "robots", content: "noindex" }] }),
@@ -29,7 +35,7 @@ function FaceTest() {
   const expr = useExpr(store);
   const [status, setStatus] = useState<TrackerStatus>("starting");
   const [fps, setFps] = useState(0);
-  const [full, setFull] = useState(false);
+  const [view, setView] = useState<(typeof VIEWS)[number]["id"]>("face");
   const [modelIndex, setModelIndex] = useState(0);
   const model = LIVE2D_MODELS[modelIndex] ?? LIVE2D_MODELS[0];
 
@@ -76,22 +82,26 @@ function FaceTest() {
             {m.label}
           </button>
         ))}
-        <button
-          type="button"
-          onClick={() => setFull((f) => !f)}
-          className="rounded-full bg-primary px-3 py-1 text-xs text-primary-foreground"
-        >
-          {full ? "얼굴만 보기" : "전신 보기"}
-        </button>
+        {VIEWS.map((v) => (
+          <button
+            key={v.id}
+            type="button"
+            onClick={() => setView(v.id)}
+            aria-pressed={v.id === view}
+            className="rounded-full border px-3 py-1 text-xs aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+          >
+            {v.label}
+          </button>
+        ))}
       </header>
 
       <div className="grid gap-4 md:grid-cols-2">
         <figure className="rounded-2xl bg-card p-3 shadow">
           <LiveLive2DAvatar
-            key={`${model.id}-${full ? "full" : "face"}`}
+            key={model.id}
             store={store}
             model={model}
-            {...(full ? { frame: FRAME_FULL } : {})}
+            frame={view === "full" ? FRAME_FULL : view === "upper" ? model.upper : model.face}
             className="aspect-square w-full rounded-xl bg-gradient-to-b from-pink-100 to-violet-100"
           />
           <figcaption className="mt-2 text-xs text-muted-foreground">

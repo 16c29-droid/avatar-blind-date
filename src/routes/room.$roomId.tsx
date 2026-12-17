@@ -5,6 +5,7 @@ import { Circle, LogOut, Send, Timer, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
+import { AvatarViewToggle } from "@/components/AvatarViewToggle";
 import { CharacterAvatar } from "@/components/CharacterAvatar";
 import { FaceLink } from "@/components/FaceLink";
 import { Reveal } from "@/components/Reveal";
@@ -21,7 +22,9 @@ import {
 } from "@/components/ui/alert-dialog";
 import type { Choice } from "@/lib/dating";
 import { choose, getRoom, sendMessage, submitReveal } from "@/lib/dating.functions";
+import { useAvatarView } from "@/lib/avatar-view";
 import { createExprStore } from "@/lib/expression";
+import { live2dModel } from "@/lib/live2d-models";
 import { useToken } from "@/lib/session";
 import { usePing } from "@/lib/use-ping";
 import { cn } from "@/lib/utils";
@@ -83,6 +86,7 @@ function RoomPage() {
 
   const [myFace] = useState(createExprStore);
   const [partnerFace] = useState(createExprStore);
+  const view = useAvatarView();
 
   const [nowMs, setNowMs] = useState(() => Date.now());
   useEffect(() => {
@@ -221,9 +225,13 @@ function RoomPage() {
           <CharacterAvatar
             store={partnerFace}
             config={data.partner.avatar}
+            view={view}
             className="h-[88%] max-h-[640px] w-full"
           />
         </div>
+        {live2dModel(data.partner.avatar.character) && (
+          <AvatarViewToggle className="absolute right-4 bottom-5 z-10" />
+        )}
         <div className="absolute bottom-5 left-4 rounded-full bg-stage/70 px-4 py-2 text-stage-foreground">
           <span className="font-display text-xl">{data.partner.nickname}</span>
           <span className="ml-2 text-xs opacity-80">{data.partner.mbti}</span>

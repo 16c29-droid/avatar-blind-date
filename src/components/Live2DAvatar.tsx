@@ -95,6 +95,10 @@ export function Live2DAvatar({
   const host = useRef<HTMLDivElement>(null);
   const getExprRef = useRef(getExpr);
   getExprRef.current = getExpr;
+  // Changing the frame only refits the loaded model; it is not loaded again.
+  const frameRef = useRef(frame);
+  frameRef.current = frame;
+  const refit = useRef<() => void>(() => {});
   const [status, setStatus] = useState<Status>("loading");
 
   useEffect(() => {
@@ -143,13 +147,14 @@ export function Live2DAvatar({
         const h = app.renderer.screen.height;
         const mw = internal.width;
         const mh = internal.height;
-        const view = frame ?? def.face;
+        const view = frameRef.current ?? def.face;
         const scale = h / (mh * view.height);
         model.scale.set(scale);
         model.x = (w - mw * scale) / 2;
         model.y = h / 2 - mh * view.centerY * scale;
       };
       fit();
+      refit.current = fit;
       app.renderer.on("resize", fit);
       setStatus("ready");
     };
@@ -161,9 +166,14 @@ export function Live2DAvatar({
 
     return () => {
       cancelled = true;
+      refit.current = () => {};
       cleanup();
     };
-  }, [def, frame]);
+  }, [def]);
+
+  useEffect(() => {
+    refit.current();
+  }, [frame]);
 
   return (
     <div

@@ -14,6 +14,8 @@ export type Live2DModelDef = {
   url: string;
   /** Face close-up framing. */
   face: Live2DFrame;
+  /** Head to waist. */
+  upper: Live2DFrame;
   /** Writes a tracked face onto the model's own parameters. */
   drive: (set: SetParam, e: Expr) => void;
   /** Parameters held on every frame, tracked or idle (toggles the creators ship as hotkeys). */
@@ -23,6 +25,13 @@ export type Live2DModelDef = {
 
 export const FRAME_FULL: Live2DFrame = { centerY: 0.5, height: 1 };
 
+/** How much of a Live2D character to show: the face close-up or head to waist. */
+export type AvatarView = "face" | "upper";
+
+export function frameFor(def: Live2DModelDef, view: AvatarView): Live2DFrame {
+  return view === "upper" ? def.upper : def.face;
+}
+
 const clamp = (v: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
 
 export const LIVE2D_MODELS = [
@@ -31,6 +40,7 @@ export const LIVE2D_MODELS = [
     label: "DeepSeek짱",
     url: "/live2d/dafeiyu/model.model3.json",
     face: { centerY: 0.165, height: 0.19 },
+    upper: { centerY: 0.24, height: 0.42 },
     credit: "DeepSeek-chan(大肥鱼) — 원화·분할 神宫凉子, Live2D 모델링 霓虹猫_NeonNeko",
     // Rigged for VTube Studio: head pose goes into the tracking inputs AngleX/Y/Z and
     // PositionX/Y/Z, and the model's physics turns them into head, body and hair
@@ -62,6 +72,7 @@ export const LIVE2D_MODELS = [
     label: "미쿠",
     url: "/live2d/miku/model.model3.json",
     face: { centerY: 0.11, height: 0.16 },
+    upper: { centerY: 0.19, height: 0.34 },
     // The creators' own "Watermark" hotkey (S+Y in their guide) turns the banner off.
     fixed: { Watermark: 1 },
     credit: "RetrynowMiku(いますぐ輪廻 팬 모델) — 그림 Ruby_鸣哔うび, Live2D 리깅 慈善小霓",
@@ -82,6 +93,7 @@ export const LIVE2D_MODELS = [
     label: "하츠네 미쿠",
     url: "/live2d/mikupro/model.model3.json",
     face: { centerY: 0.14, height: 0.24 },
+    upper: { centerY: 0.22, height: 0.42 },
     credit: "하츠네 미쿠 샘플 모델 — 일러스트 Crypton Future Media, 모델링 Live2D",
     // Live2D's standard parameter set; the body follows the head a little.
     drive: (set, e) => {

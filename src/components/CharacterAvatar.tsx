@@ -3,7 +3,7 @@ import { Live2DAvatar, LiveLive2DAvatar } from "@/components/Live2DAvatar";
 import type { AvatarConfig } from "@/lib/dating";
 import type { ExprStore } from "@/lib/expression";
 import { useLive2DAvailable } from "@/lib/live2d-availability";
-import { live2dModel } from "@/lib/live2d-models";
+import { frameFor, live2dModel, type AvatarView } from "@/lib/live2d-models";
 import { cn } from "@/lib/utils";
 
 const idle = () => null;
@@ -13,25 +13,39 @@ const idle = () => null;
  * With `store` it follows a live face (see FaceLink); without, it idles.
  * Live2D fills its box, so give it a size; the SVG keeps its square viewBox.
  * Where the model's files are not served (see live2d-availability), the SVG avatar
- * built from the same profile stands in.
+ * built from the same profile stands in. `view` picks how much of a Live2D character
+ * shows (the SVG avatar is always its face).
  */
 export function CharacterAvatar({
   config,
   store,
+  view = "face",
   className,
 }: {
   config: AvatarConfig;
   store?: ExprStore;
+  view?: AvatarView;
   className?: string;
 }) {
   const picked = live2dModel(config.character);
   const available = useLive2DAvailable(picked);
   const model = available === false ? null : picked;
   if (model) {
+    const frame = frameFor(model, view);
     return store ? (
-      <LiveLive2DAvatar store={store} model={model} className={cn("aspect-square", className)} />
+      <LiveLive2DAvatar
+        store={store}
+        model={model}
+        frame={frame}
+        className={cn("aspect-square", className)}
+      />
     ) : (
-      <Live2DAvatar getExpr={idle} model={model} className={cn("aspect-square", className)} />
+      <Live2DAvatar
+        getExpr={idle}
+        model={model}
+        frame={frame}
+        className={cn("aspect-square", className)}
+      />
     );
   }
   const rest = className ? { className } : {};
