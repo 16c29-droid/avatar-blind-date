@@ -48,6 +48,13 @@ for sql in "$app"/drizzle/migrations/[0-9]*.sql; do
   version=$((20000101000000 + 10#$num))
   cp "$sql" "$migrations/${version}_${base#*_}"
 done
+# Tables this setup adds on top (numbered after Lovable's: 20000101001000 + n).
+for sql in "$here"/extra-migrations/[0-9]*.sql; do
+  [ -e "$sql" ] || continue
+  base="$(basename "$sql")"
+  num="${base%%_*}"
+  cp "$sql" "$migrations/$((20000101001000 + 10#$num))_${base#*_}"
+done
 # Run the CLI from this folder: started from the repo root it would also read
 # Lovable's supabase/config.toml there and look for the wrong project.
 cd "$here"
