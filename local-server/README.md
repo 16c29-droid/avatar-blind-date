@@ -24,7 +24,8 @@ curl -fsSL https://bun.sh/install | bash                               # Bun
 Live2D 캐릭터까지 쓰려면 모델 파일도 설치합니다(모델 약관상 git에 넣을 수 없어 컴퓨터마다 따로 받습니다).
 
 ```sh
-python3 scripts/setup-live2d.py --miku ~/다운로드/New1007-RetrynowMiku.zip
+python3 scripts/setup-live2d.py --miku ~/다운로드/New1007-RetrynowMiku.zip \
+  --miku-sample ~/다운로드/miku_ja.zip   # live2d.com 공식 하츠네 미쿠 샘플
 ```
 
 ## 실행 / 중지
