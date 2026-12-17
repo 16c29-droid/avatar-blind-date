@@ -2,10 +2,16 @@ import type { FaceLandmarker } from "@mediapipe/tasks-vision";
 
 import { exprFromFace, lerpExpr, type Expr } from "./expression";
 
+// A build may serve MediaPipe itself (local-server/ does, for networks without
+// internet): VITE_MEDIAPIPE_BASE then holds wasm/ and face_landmarker.task.
+const LOCAL_BASE = import.meta.env["VITE_MEDIAPIPE_BASE"] as string | undefined;
 // Must match the installed @mediapipe/tasks-vision version.
-const WASM_URL = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.4.0/wasm";
-const MODEL_URL =
-  "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task";
+const WASM_URL = LOCAL_BASE
+  ? `${LOCAL_BASE}/wasm`
+  : "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.4.0/wasm";
+const MODEL_URL = LOCAL_BASE
+  ? `${LOCAL_BASE}/face_landmarker.task`
+  : "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task";
 // Face detection is heavy; this leaves the page free for chat and typing.
 const DETECT_EVERY_MS = 45;
 
