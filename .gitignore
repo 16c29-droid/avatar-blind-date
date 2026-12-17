@@ -1,3 +1,6 @@
+# MediaPipe wasm + face model, copied/downloaded by local-server/start.sh
+/public/mediapipe/
+
 # Logs
 logs
 *.log
