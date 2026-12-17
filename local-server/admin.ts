@@ -231,6 +231,26 @@ async function archive() {
           text: `${kst(r.created_at)} ${tag} ── 매칭: ${r.a_nick}(${r.a_mbti}·${CHAR[r.a_char] ?? "직접 꾸미기"}) ♥ ${r.b_nick}(${r.b_mbti}·${CHAR[r.b_char] ?? "직접 꾸미기"})`,
         });
       }
+      // Photos taken during the date: only for mutual-O rooms, like the reveal itself.
+      if (r.state === "matched") {
+        const snaps = await db`
+          select s.id, s.image, s.player_id = rm.a_id as is_a
+          from room_snapshots s join rooms rm on rm.id = s.room_id
+          where s.room_id = ${r.id} order by s.id`.catch(() => []);
+        for (const [i, s] of snaps.entries()) {
+          const key = `snap:${s.id}`;
+          if (photos.has(key)) continue;
+          const data = String(s.image ?? "");
+          const nick = s.is_a ? r.a_nick : r.b_nick;
+          const started = kst(r.created_at);
+          const dir = `${LOG_DIR}/photos/${started.slice(0, 10)}`;
+          await mkdir(dir, { recursive: true });
+          const file = `${dir}/${started.slice(11).replaceAll(":", "")}_${short(r.id)}_대화중${i + 1}_${safe(nick)}.jpg`;
+          await Bun.write(file, Buffer.from(data.slice(data.indexOf(",") + 1), "base64"));
+          photos.add(key);
+          lines.push({ at: Date.now(), text: `${kst(new Date())} [방 ${short(r.id)}] ── 대화 중 사진 공개: ${nick} → ${file.slice(LOG_DIR.length + 1)}` });
+        }
+      }
       if (r.state !== "live" && st.rooms[r.id] !== r.state) {
         lines.push({ at: Date.now(), text: `${kst(new Date())} ${tag} ── 결과: ${RESULT[r.state]}` });
       }
@@ -386,8 +406,15 @@ async function room(id: string) {
   const messages = await db`
     select created_at as at, body, case when sender_id = ${r.a_id} then 'a' else 'b' end as side
     from messages where room_id = ${id} order by id`;
+  // Photos taken during the date, once both chose O (the players see them then too).
+  const snapshots =
+    r.status === "matched"
+      ? await db`
+          select image, case when player_id = ${r.a_id} then 'a' else 'b' end as side
+          from room_snapshots where room_id = ${id} order by id`.catch(() => [])
+      : [];
   const { a_id: _a, b_id: _b, ...rest } = r;
-  return { ...rest, messages };
+  return { ...rest, messages, snapshots };
 }
 
 Bun.serve({

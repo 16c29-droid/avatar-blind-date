@@ -345,9 +345,12 @@ async function showRoom(id) {
   const face = (img, nick) => `<figure>${img ? `<img src="${esc(img)}" alt="${esc(nick)} 셀카" />` : `<div class="none">셀카 없음</div>`}<figcaption>${esc(nick)}</figcaption></figure>`;
   const selfies = r.a_selfie || r.b_selfie ? `<div class="selfies">${face(r.a_selfie, r.a_nick)}${face(r.b_selfie, r.b_nick)}</div>` : "";
   const nick = { a: r.a_nick, b: r.b_nick };
+  const snaps = (r.snapshots || []).length
+    ? `<h3 class="sub" style="margin:0 0 6px">대화 중 찍힌 사진</h3><div class="selfies">${r.snapshots.map((s) => `<figure><img src="${esc(s.image)}" alt="${esc(nick[s.side])} 대화 중 사진" /><figcaption>${esc(nick[s.side])}</figcaption></figure>`).join("")}</div>`
+    : "";
   const body = $("room-body");
   const atBottom = body.scrollTop + body.clientHeight >= body.scrollHeight - 30;
-  body.innerHTML = selfies + (r.messages.length
+  body.innerHTML = selfies + snaps + (r.messages.length
     ? `<div class="chat">${r.messages.map((m) => `<div class="bubble ${m.side}"><span class="meta">${esc(nick[m.side])} · ${hm(m.at)}</span>${esc(m.body)}</div>`).join("")}</div>`
     : `<div class="empty">아직 대화가 없어요</div>`);
   if (!$("room").open) { $("room").showModal(); body.scrollTop = body.scrollHeight; }
