@@ -23,15 +23,15 @@ export function ActionPicker({
         <button
           type="button"
           className={cn(
-            "inline-flex items-center gap-1 rounded-full bg-primary px-2.5 py-1 text-xs text-primary-foreground shadow",
+            "inline-flex items-center gap-1.5 rounded-full bg-primary px-3.5 py-2 text-sm font-semibold text-primary-foreground shadow-lg ring-2 ring-white/80",
             className,
           )}
         >
-          <Sparkles className="size-3.5" aria-hidden />
+          <Sparkles className="size-4" aria-hidden />
           표정·동작{active.length > 0 && ` ${active.length}`}
         </button>
       </PopoverTrigger>
-      <PopoverContent className="w-72 rounded-2xl p-3" align="end">
+      <PopoverContent className="w-72 rounded-2xl p-3" align="end" side="top">
         {ACTION_CATEGORIES.map((cat) => {
           const list = model.actions.filter((a) => a.category === cat.id);
           if (!list.length) return null;

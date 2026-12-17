@@ -251,7 +251,7 @@ function RoomPage() {
               view={view}
               className="h-full w-full"
             />
-            <div className="absolute top-2 left-2 flex flex-col items-start gap-1.5">
+            <div className="absolute top-2 left-2">
               <FaceLink
                 roomId={roomId}
                 mine={myFace}
@@ -260,12 +260,16 @@ function RoomPage() {
                 partnerActions={partnerActions}
                 {...(partnerModel ? { partnerActionList: partnerModel.actions } : {})}
               />
-              {myModel && myModel.actions.length > 0 && (
-                <ActionPicker model={myModel} store={myActions} />
-              )}
             </div>
+            {myModel && myModel.actions.length > 0 && (
+              <ActionPicker
+                model={myModel}
+                store={myActions}
+                className="absolute right-2 bottom-2 z-10"
+              />
+            )}
             <figcaption className="absolute bottom-2 left-2 rounded-full bg-background/85 px-3 py-1 text-xs text-foreground">
-              나 · {data.me.nickname}
+              나
             </figcaption>
           </figure>
         </div>
