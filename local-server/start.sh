@@ -6,6 +6,7 @@
 #   local-server/start.sh            # start (Ctrl+C stops the app; the DB keeps running)
 #   LAN_IP=192.168.0.10 local-server/start.sh   # pick the address phones should use
 #   local-server/stop.sh             # stop the DB containers too
+#   admin page (this computer only): http://127.0.0.1:8090
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -13,9 +14,17 @@ app="$(cd "$here/.." && pwd)"
 export PATH="$HOME/.bun/bin:$HOME/.local/bin:$PATH"
 
 APP_PORT="${APP_PORT:-3000}"
+ADMIN_PORT="${ADMIN_PORT:-8090}"
 HTTPS_PORT="${HTTPS_PORT:-8443}"
 SUPABASE_API_PORT=54321
-export APP_PORT HTTPS_PORT SUPABASE_API_PORT
+export APP_PORT HTTPS_PORT SUPABASE_API_PORT ADMIN_PORT
+
+# Everything below also goes to logs/server.log, which the admin page shows.
+mkdir -p "$here/logs"
+log_file="$here/logs/server.log"
+if [[ -f "$log_file" && $(stat -c %s "$log_file") -gt 5000000 ]]; then mv "$log_file" "$log_file.1"; fi
+exec > >(tee -a "$log_file") 2>&1
+echo "===== start.sh $(date '+%F %T')"
 
 say() { printf '\033[1;35m[local-server]\033[0m %s\n' "$*"; }
 need() { command -v "$1" >/dev/null || { say "missing '$1' — see local-server/README.md"; exit 1; }; }
@@ -40,7 +49,7 @@ else
   supabase start --workdir "$here" >/dev/null || supabase status --workdir "$here" >/dev/null
 fi
 supabase migration up --workdir "$here" >/dev/null
-eval "$(supabase status -o env --workdir "$here" 2>/dev/null | grep -E '^(API_URL|PUBLISHABLE_KEY|SERVICE_ROLE_KEY)=')"
+eval "$(supabase status -o env --workdir "$here" 2>/dev/null | grep -E '^(API_URL|DB_URL|PUBLISHABLE_KEY|SERVICE_ROLE_KEY)=')"
 
 # 2. Address phones use. Default: the hotspot this computer runs, if any (a Wi-Fi
 #    card in AP mode, e.g. NetworkManager's hotspot at 10.42.0.1), else this
@@ -96,7 +105,13 @@ say "starting the app on 127.0.0.1:$APP_PORT"
     SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" \
     exec bun .output/server/index.mjs) &
 app_pid=$!
-trap 'kill "$app_pid" 2>/dev/null || true' EXIT INT TERM
+
+# Admin page: 127.0.0.1 only, read-only (see admin.ts).
+(cd "$here" &&
+  API_URL="$API_URL" DB_URL="$DB_URL" PUBLIC_URL="$public_url" SERVER_LOG="$log_file" \
+    exec bun admin.ts) &
+admin_pid=$!
+trap 'kill "$app_pid" "$admin_pid" 2>/dev/null || true' EXIT INT TERM
 
 # 5. HTTPS in front of the app and Supabase.
 export CADDY_CA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/caddy/pki/authorities/local"
@@ -104,4 +119,5 @@ say "ready:"
 say "  this computer : https://localhost:$HTTPS_PORT"
 say "  phones (Wi-Fi): $public_url"
 say "  (browsers warn about the certificate once; optional CA: $public_url/local-ca.crt)"
+say "  admin page    : http://127.0.0.1:$ADMIN_PORT (this computer only)"
 caddy run --adapter caddyfile --config "$here/Caddyfile"

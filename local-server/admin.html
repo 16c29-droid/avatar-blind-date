@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>두근아바타 관리</title>
+<style>
+  :root {
+    --bg: #f7f4fb; --card: #fff; --ink: #231b2e; --muted: #77708a; --line: #e8e2f1;
+    --pink: #e23b8a; --pink-soft: #fde7f2; --green: #1f9d63; --green-soft: #e3f6ec;
+    --amber: #b7791f; --amber-soft: #fdf3dc; --red: #d14343; --red-soft: #fde8e8;
+    --blue: #4a5fd4; --blue-soft: #e8ebfc;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 14px/1.5 system-ui, "Noto Sans KR", "Apple SD Gothic Neo", sans-serif; }
+  header { display: flex; align-items: center; gap: 16px; padding: 16px 28px;
+    background: var(--card); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 1; }
+  header h1 { font-size: 18px; margin: 0; }
+  header h1 span { color: var(--pink); }
+  .health { display: flex; gap: 8px; flex-wrap: wrap; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px;
+    font-size: 12px; background: var(--bg); color: var(--muted); white-space: nowrap; }
+  .pill::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+  .ok { color: var(--green); background: var(--green-soft); }
+  .bad { color: var(--red); background: var(--red-soft); }
+  .warn { color: var(--amber); background: var(--amber-soft); }
+  .live { color: var(--blue); background: var(--blue-soft); }
+  .love { color: var(--pink); background: var(--pink-soft); }
+  .updated { margin-left: auto; color: var(--muted); font-size: 12px; }
+  main { padding: 20px 28px 40px; display: grid; gap: 18px; max-width: 1400px; margin: 0 auto;
+    grid-template-columns: repeat(12, minmax(0, 1fr)); }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; min-width: 0; }
+  section h2 { font-size: 14px; margin: 0 0 12px; display: flex; align-items: center; gap: 8px; }
+  section h2 small { color: var(--muted); font-weight: 400; }
+  .span-12 { grid-column: span 12; } .span-8 { grid-column: span 8; } .span-4 { grid-column: span 4; }
+  .span-6 { grid-column: span 6; }
+  @media (max-width: 1000px) { .span-8, .span-4, .span-6 { grid-column: span 12; } }
+
+  .site { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .site .url { font-size: 28px; font-weight: 700; letter-spacing: -0.01em; color: var(--pink);
+    font-variant-numeric: tabular-nums; }
+  button { font: inherit; border: 1px solid var(--line); background: var(--card); border-radius: 8px;
+    padding: 5px 12px; cursor: pointer; }
+  button:hover { border-color: var(--pink); }
+  .hint { color: var(--muted); font-size: 12px; margin: 8px 0 0; }
+  .addr { display: grid; grid-template-columns: auto auto 1fr auto; gap: 4px 14px; margin-top: 12px;
+    font-size: 13px; align-items: center; }
+  .addr code { font-size: 13px; }
+  code { font-family: ui-monospace, "JetBrains Mono", monospace; }
+
+  .kpis { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; }
+  @media (max-width: 1000px) { .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  .kpi { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
+  .kpi .n { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; }
+  .kpi .l { color: var(--muted); font-size: 12px; margin-top: 4px; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; font-weight: 500; color: var(--muted); font-size: 12px; padding: 0 8px 8px;
+    border-bottom: 1px solid var(--line); white-space: nowrap; }
+  td { padding: 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  tr:last-child td { border-bottom: 0; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .pair b { font-weight: 600; }
+  .pair .heart { color: var(--pink); margin: 0 6px; }
+  .sub { color: var(--muted); font-size: 12px; }
+  .clock { font-variant-numeric: tabular-nums; font-weight: 600; }
+  .empty { color: var(--muted); padding: 18px 0; text-align: center; }
+  .scroll { max-height: 420px; overflow: auto; }
+
+  .events { list-style: none; margin: 0; padding: 0; }
+  .events li { display: grid; grid-template-columns: 64px 1fr; gap: 10px; padding: 6px 0;
+    border-bottom: 1px solid var(--line); font-size: 13px; }
+  .events li:last-child { border-bottom: 0; }
+  .events time { color: var(--muted); font-variant-numeric: tabular-nums; }
+
+  .log { background: #1d1726; color: #e9e4f2; border-radius: 10px; padding: 12px 14px; margin: 0;
+    font: 12px/1.6 ui-monospace, "JetBrains Mono", monospace; max-height: 460px; overflow: auto;
+    white-space: pre-wrap; word-break: break-all; }
+  .log .error { color: #ff8a8a; } .log .warn { color: #ffd27a; } .log .info { color: #e9e4f2; }
+  .log .ts { color: #8f86a3; }
+  label.toggle { font-weight: 400; font-size: 12px; color: var(--muted); display: inline-flex; gap: 4px;
+    align-items: center; margin-left: auto; }
+  .error-box { color: var(--red); background: var(--red-soft); border-radius: 10px; padding: 10px 12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>두근아바타 <span>관리</span></h1>
+  <div class="health" id="health"></div>
+  <div class="updated" id="updated">불러오는 중…</div>
+</header>
+
+<main>
+  <section class="span-12">
+    <h2>접속 주소 <small>휴대폰 주소창에 이대로 입력</small></h2>
+    <div class="site">
+      <span class="url" id="public-url">—</span>
+      <button type="button" id="copy">복사</button>
+    </div>
+    <p class="hint" id="site-hint"></p>
+    <div class="addr" id="addresses"></div>
+  </section>
+
+  <div class="span-12 kpis" id="kpis"></div>
+
+  <section class="span-8">
+    <h2>진행 중인 데이트 <small id="live-count"></small></h2>
+    <div id="live"></div>
+  </section>
+
+  <section class="span-4">
+    <h2>대기열</h2>
+    <div id="waiting"></div>
+  </section>
+
+  <section class="span-8">
+    <h2>최근 결과 <small>최근 60개 방</small></h2>
+    <div class="scroll" id="results"></div>
+  </section>
+
+  <section class="span-4">
+    <h2>활동 기록</h2>
+    <div class="scroll"><ul class="events" id="events"></ul></div>
+  </section>
+
+  <section class="span-12">
+    <h2>서버 로그
+      <label class="toggle"><input type="checkbox" id="only-problems" /> 경고·오류만</label>
+      <label class="toggle"><input type="checkbox" id="follow" checked /> 맨 아래 따라가기</label>
+    </h2>
+    <pre class="log" id="log"></pre>
+  </section>
+</main>
+
+<script>
+const CHAR = { svg: "직접 꾸미기", dafeiyu: "DeepSeek짱", miku: "미쿠" };
+const STATE = {
+  chatting: ["대화 중", "live"], choosing: ["O/X 고르는 중", "warn"],
+  matched: ["서로 O 💕", "love"], ended: ["끝남 (X)", ""], abandoned: ["중간에 나감", "bad"],
+};
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const hm = (t) => new Date(t).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hour12: false });
+const ago = (t, now) => {
+  const s = Math.max(0, Math.round((now - new Date(t)) / 1000));
+  return s < 60 ? `${s}초 전` : s < 3600 ? `${Math.floor(s / 60)}분 전` : `${Math.floor(s / 3600)}시간 전`;
+};
+const mmss = (ms) => {
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+};
+const pill = (text, cls) => `<span class="pill ${cls}">${esc(text)}</span>`;
+const who = (nick, mbti, ch) =>
+  `<b>${esc(nick)}</b> <span class="sub">${esc(mbti)} · ${esc(CHAR[ch] ?? "직접 꾸미기")}</span>`;
+
+let last = null;     // last /api/state
+let skew = 0;        // server clock − this page's clock, for countdowns
+
+function renderHealth(h) {
+  const names = { https: "접속(https)", app: "앱 서버", supabase: "Supabase", database: "DB" };
+  $("health").innerHTML = Object.entries(names)
+    .map(([k, n]) => pill(n, h[k] ? "ok" : "bad")).join("");
+}
+
+function renderAddresses(a) {
+  $("public-url").textContent = a.public || "—";
+  const others = a.list.filter((x) => !x.built);
+  $("site-hint").innerHTML = a.public
+    ? `이 컴퓨터에서는 <code>${esc(a.local)}</code> 로도 열 수 있어요. 처음 접속하면 인증서 경고가 뜨는데 "고급 → 계속"을 누르면 됩니다.`
+    : "서버가 아직 시작되지 않았어요.";
+  $("addresses").innerHTML = a.list.map((x) => `
+      <span>${pill(x.kind, x.built ? "ok" : "")}</span>
+      <code>${esc(x.iface)}</code>
+      <code>${esc(x.url)}</code>
+      <span class="sub">${x.built ? "지금 빌드된 주소" : "이 주소로는 소개팅 불가"}</span>`).join("") +
+    (others.length ? `<span></span><span></span><span class="sub" style="grid-column: span 2">
+      다른 네트워크로 바꾸려면 <code>LAN_IP=&lt;IP&gt; local-server/start.sh</code> 로 다시 시작하세요 (1분쯤 다시 빌드).</span>` : "");
+}
+
+function renderKpis(c) {
+  const decided = c.matched_today + c.ended_today;
+  const rate = decided ? Math.round((c.matched_today / decided) * 100) + "%" : "—";
+  const k = [
+    [c.waiting, "지금 대기 중"],
+    [c.chatting, "지금 대화 중인 방"],
+    [c.choosing, "O/X 고르는 중"],
+    [c.players_today, "오늘 참가자"],
+    [c.matched_today, `오늘 매칭 성공 (방 ${c.rooms_today}개 중)`],
+    [rate, "성공률 (결과 나온 방 기준)"],
+  ];
+  $("kpis").innerHTML = k.map(([n, l]) => `<div class="kpi"><div class="n">${esc(n)}</div><div class="l">${esc(l)}</div></div>`).join("");
+}
+
+function renderLive(rooms, now) {
+  const live = rooms.filter((r) => r.state === "chatting" || r.state === "choosing");
+  $("live-count").textContent = live.length ? `${live.length}개` : "";
+  if (!live.length) { $("live").innerHTML = `<div class="empty">지금 진행 중인 데이트가 없어요</div>`; return; }
+  $("live").innerHTML = `<table><thead><tr>
+      <th>커플</th><th>상태</th><th class="num">남은 시간</th><th class="num">메시지</th><th>O/X</th><th class="num">시작</th>
+    </tr></thead><tbody>${live.map((r) => {
+      const [label, cls] = STATE[r.state];
+      const left = new Date(r.ends_at) - now;
+      const chose = (r.a_chose ? 1 : 0) + (r.b_chose ? 1 : 0);
+      return `<tr>
+        <td class="pair">${who(r.a_nick, r.a_mbti, r.a_char)}<span class="heart">♥</span>${who(r.b_nick, r.b_mbti, r.b_char)}</td>
+        <td>${pill(label, cls)}</td>
+        <td class="num clock" data-ends="${esc(r.ends_at)}">${left > 0 ? mmss(left) : "0:00"}</td>
+        <td class="num">${r.messages}</td>
+        <td class="sub">${r.state === "choosing" ? `${chose}/2 선택` : "—"}</td>
+        <td class="num sub">${hm(r.created_at)}</td>
+      </tr>`;
+    }).join("")}</tbody></table>`;
+}
+
+function renderWaiting(list, now) {
+  if (!list.length) { $("waiting").innerHTML = `<div class="empty">기다리는 사람이 없어요</div>`; return; }
+  $("waiting").innerHTML = `<table><tbody>${list.map((w) => `<tr>
+      <td>${who(w.nickname, w.mbti, w.character)}</td>
+      <td class="num sub">${w.active ? ago(w.joined_at, now) + "부터" : pill("연결 끊김", "warn")}</td>
+    </tr>`).join("")}</tbody></table>`;
+}
+
+function renderResults(rooms) {
+  const done = rooms.filter((r) => r.state !== "chatting" && r.state !== "choosing");
+  if (!done.length) { $("results").innerHTML = `<div class="empty">아직 끝난 데이트가 없어요</div>`; return; }
+  $("results").innerHTML = `<table><thead><tr>
+      <th class="num">시작</th><th>커플</th><th>결과</th><th class="num">메시지</th><th class="num">얼굴 공개</th><th class="num">인스타 교환</th>
+    </tr></thead><tbody>${done.map((r) => {
+      const [label, cls] = STATE[r.state];
+      const after = r.state === "matched";
+      return `<tr>
+        <td class="num sub">${hm(r.created_at)}</td>
+        <td class="pair">${who(r.a_nick, r.a_mbti, r.a_char)}<span class="heart">♥</span>${who(r.b_nick, r.b_mbti, r.b_char)}</td>
+        <td>${pill(label, cls)}</td>
+        <td class="num">${r.messages}</td>
+        <td class="num">${after ? r.selfies + "/2" : "—"}</td>
+        <td class="num">${after ? r.instas + "/2" : "—"}</td>
+      </tr>`;
+    }).join("")}</tbody></table>`;
+}
+
+function renderEvents(events) {
+  if (!events.length) { $("events").innerHTML = `<li class="empty">기록이 없어요</li>`; return; }
+  $("events").innerHTML = events.map((e) => `<li>
+      <time>${hm(e.at)}</time>
+      <span>${e.kind === "join"
+        ? `새 참가자 <b>${esc(e.a)}</b> <span class="sub">${esc(e.b)}</span>`
+        : `매칭 <b>${esc(e.a)}</b> <span style="color:var(--pink)">♥</span> <b>${esc(e.b)}</b>`}</span>
+    </li>`).join("");
+}
+
+function renderLog(lines) {
+  const only = $("only-problems").checked;
+  const el = $("log");
+  const atBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 30;
+  const shown = only ? lines.filter((l) => l.level !== "info" && l.level !== "debug") : lines;
+  el.innerHTML = shown.length
+    ? shown.map((l) => `<span class="${esc(l.level === "error" || l.level === "warn" ? l.level : "info")}">${
+        l.ts ? `<span class="ts">${esc(hm(l.ts))} </span>` : ""}${esc(l.text)}</span>`).join("\n")
+    : (only ? "경고나 오류가 없어요." : "로그가 아직 없어요. (start.sh로 시작해야 기록됩니다)");
+  if ($("follow").checked && (atBottom || !el.dataset.init)) el.scrollTop = el.scrollHeight;
+  el.dataset.init = "1";
+}
+
+function render() {
+  if (!last) return;
+  const now = new Date(Date.now() + skew);
+  renderHealth(last.health);
+  renderAddresses(last.addresses);
+  const d = last.dating;
+  if (d.error) {
+    $("kpis").innerHTML = `<div class="error-box" style="grid-column: span 6">DB를 읽지 못했어요: ${esc(d.error)}</div>`;
+  } else {
+    renderKpis(d.counts);
+    renderLive(d.rooms, now);
+    renderWaiting(d.waiting, now);
+    renderResults(d.rooms);
+    renderEvents(d.events);
+  }
+  renderLog(last.log);
+}
+
+async function refresh() {
+  try {
+    const res = await fetch("/api/state", { cache: "no-store" });
+    last = await res.json();
+    skew = new Date(last.at) - Date.now();
+    render();
+    $("updated").textContent = `${hm(last.at)} 기준 · 3초마다 새로고침`;
+  } catch {
+    $("updated").innerHTML = pill("관리 서버에 연결할 수 없음", "bad");
+  }
+}
+
+// Countdowns tick every second between refreshes.
+setInterval(() => {
+  const now = Date.now() + skew;
+  for (const td of document.querySelectorAll("[data-ends]")) td.textContent = mmss(new Date(td.dataset.ends) - now);
+}, 1000);
+$("only-problems").addEventListener("change", () => last && renderLog(last.log));
+$("copy").addEventListener("click", async () => {
+  await navigator.clipboard.writeText($("public-url").textContent);
+  $("copy").textContent = "복사됨";
+  setTimeout(() => ($("copy").textContent = "복사"), 1200);
+});
+refresh();
+setInterval(refresh, 3000);
+</script>
+</body>
+</html>
