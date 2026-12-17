@@ -81,6 +81,27 @@
   .log .ts { color: #8f86a3; }
   label.toggle { font-weight: 400; font-size: 12px; color: var(--muted); display: inline-flex; gap: 4px;
     align-items: center; margin-left: auto; }
+  tr[data-room] { cursor: pointer; }
+  tr[data-room]:hover td { background: #fbf8fe; }
+  dialog { border: 0; border-radius: 16px; padding: 0; width: min(720px, 94vw); max-height: 88vh;
+    box-shadow: 0 20px 60px rgba(35, 27, 46, .25); color: var(--ink); }
+  dialog::backdrop { background: rgba(35, 27, 46, .35); }
+  .dlg-head { display: flex; align-items: center; gap: 10px; padding: 14px 18px; border-bottom: 1px solid var(--line);
+    position: sticky; top: 0; background: var(--card); }
+  .dlg-head h3 { margin: 0; font-size: 15px; }
+  .dlg-head button { margin-left: auto; }
+  .dlg-body { padding: 16px 18px; overflow: auto; max-height: calc(88vh - 56px); }
+  .selfies { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
+  .selfies figure { margin: 0; text-align: center; }
+  .selfies img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 12px; background: var(--bg); }
+  .selfies .none { aspect-ratio: 1; border-radius: 12px; background: var(--bg); display: grid; place-items: center;
+    color: var(--muted); font-size: 12px; }
+  .selfies figcaption { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .chat { display: flex; flex-direction: column; gap: 6px; }
+  .bubble { max-width: 75%; padding: 7px 12px; border-radius: 14px; background: var(--bg); white-space: pre-wrap;
+    word-break: break-word; }
+  .bubble.b { align-self: flex-end; background: var(--pink-soft); }
+  .bubble .meta { display: block; font-size: 11px; color: var(--muted); margin-bottom: 2px; }
   .error-box { color: var(--red); background: var(--red-soft); border-radius: 10px; padding: 10px 12px; }
 </style>
 </head>
@@ -105,7 +126,7 @@
   <div class="span-12 kpis" id="kpis"></div>
 
   <section class="span-8">
-    <h2>진행 중인 데이트 <small id="live-count"></small></h2>
+    <h2>진행 중인 데이트 <small id="live-count"></small> <small>· 줄을 누르면 대화 보기</small></h2>
     <div id="live"></div>
   </section>
 
@@ -115,13 +136,18 @@
   </section>
 
   <section class="span-8">
-    <h2>최근 결과 <small>최근 60개 방</small></h2>
+    <h2>최근 결과 <small>최근 60개 방 · 줄을 누르면 대화와 셀카</small></h2>
     <div class="scroll" id="results"></div>
   </section>
 
   <section class="span-4">
     <h2>활동 기록</h2>
     <div class="scroll"><ul class="events" id="events"></ul></div>
+  </section>
+
+  <section class="span-12">
+    <h2>기록 파일 <small>채팅과 공개된 셀카는 5초마다 파일로도 저장돼요</small></h2>
+    <p class="hint" id="log-dir" style="margin:0"></p>
   </section>
 
   <section class="span-12">
@@ -132,6 +158,11 @@
     <pre class="log" id="log"></pre>
   </section>
 </main>
+
+<dialog id="room">
+  <div class="dlg-head"><h3 id="room-title"></h3><span id="room-state"></span><button type="button" id="room-close">닫기</button></div>
+  <div class="dlg-body" id="room-body"></div>
+</dialog>
 
 <script>
 const CHAR = { svg: "직접 꾸미기", dafeiyu: "DeepSeek짱", miku: "미쿠" };
@@ -202,7 +233,7 @@ function renderLive(rooms, now) {
       const [label, cls] = STATE[r.state];
       const left = new Date(r.ends_at) - now;
       const chose = (r.a_chose ? 1 : 0) + (r.b_chose ? 1 : 0);
-      return `<tr>
+      return `<tr data-room="${esc(r.id)}">
         <td class="pair">${who(r.a_nick, r.a_mbti, r.a_char)}<span class="heart">♥</span>${who(r.b_nick, r.b_mbti, r.b_char)}</td>
         <td>${pill(label, cls)}</td>
         <td class="num clock" data-ends="${esc(r.ends_at)}">${left > 0 ? mmss(left) : "0:00"}</td>
@@ -229,7 +260,7 @@ function renderResults(rooms) {
     </tr></thead><tbody>${done.map((r) => {
       const [label, cls] = STATE[r.state];
       const after = r.state === "matched";
-      return `<tr>
+      return `<tr data-room="${esc(r.id)}">
         <td class="num sub">${hm(r.created_at)}</td>
         <td class="pair">${who(r.a_nick, r.a_mbti, r.a_char)}<span class="heart">♥</span>${who(r.b_nick, r.b_mbti, r.b_char)}</td>
         <td>${pill(label, cls)}</td>
@@ -263,6 +294,34 @@ function renderLog(lines) {
   el.dataset.init = "1";
 }
 
+let openRoom = null;
+async function showRoom(id) {
+  openRoom = id;
+  const res = await fetch(`/api/room/${id}`, { cache: "no-store" });
+  if (!res.ok || openRoom !== id) return;
+  const r = await res.json();
+  const live = r.status === "chat" && new Date(r.ends_at) > new Date(Date.now() + skew - 60000);
+  const state = r.status === "matched" ? "matched" : r.status === "ended" ? "ended" : live ? "chatting" : "abandoned";
+  $("room-title").innerHTML = `${esc(r.a_nick)} <span style="color:var(--pink)">♥</span> ${esc(r.b_nick)} <span class="sub">${hm(r.created_at)} 시작</span>`;
+  $("room-state").innerHTML = pill(...STATE[state]);
+  const face = (img, nick) => `<figure>${img ? `<img src="${esc(img)}" alt="${esc(nick)} 셀카" />` : `<div class="none">셀카 없음</div>`}<figcaption>${esc(nick)}</figcaption></figure>`;
+  const selfies = r.a_selfie || r.b_selfie ? `<div class="selfies">${face(r.a_selfie, r.a_nick)}${face(r.b_selfie, r.b_nick)}</div>` : "";
+  const nick = { a: r.a_nick, b: r.b_nick };
+  const body = $("room-body");
+  const atBottom = body.scrollTop + body.clientHeight >= body.scrollHeight - 30;
+  body.innerHTML = selfies + (r.messages.length
+    ? `<div class="chat">${r.messages.map((m) => `<div class="bubble ${m.side}"><span class="meta">${esc(nick[m.side])} · ${hm(m.at)}</span>${esc(m.body)}</div>`).join("")}</div>`
+    : `<div class="empty">아직 대화가 없어요</div>`);
+  if (!$("room").open) { $("room").showModal(); body.scrollTop = body.scrollHeight; }
+  else if (atBottom) body.scrollTop = body.scrollHeight;
+}
+document.addEventListener("click", (e) => {
+  const tr = e.target.closest("tr[data-room]");
+  if (tr) showRoom(tr.dataset.room);
+});
+$("room-close").addEventListener("click", () => $("room").close());
+$("room").addEventListener("close", () => (openRoom = null));
+
 function render() {
   if (!last) return;
   const now = new Date(Date.now() + skew);
@@ -279,6 +338,8 @@ function render() {
     renderEvents(d.events);
   }
   renderLog(last.log);
+  $("log-dir").innerHTML = `채팅: <code>${esc(last.logDir)}/chat/날짜.log</code> · 셀카: <code>${esc(last.logDir)}/photos/날짜/</code> · 서버 로그: <code>${esc(last.logDir)}/server.log</code>`;
+  if (openRoom) showRoom(openRoom);
 }
 
 async function refresh() {

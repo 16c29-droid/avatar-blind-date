@@ -1,8 +1,13 @@
 // Admin page for the one-computer setup: site addresses, service health, live dates,
-// results, an event timeline and the server log. Started by start.sh and bound to
-// 127.0.0.1 only, so phones on the Wi-Fi cannot open it. Read-only: it never
-// writes to the database, and it shows no chat text, selfies or Instagram ids.
+// results, an event timeline, the server log, and each room's chat and selfies.
+// Started by start.sh and bound to 127.0.0.1 only, so phones on the Wi-Fi cannot
+// open it. It never writes to the database.
+//
+// It also archives every chat message and every revealed selfie into logs/
+// (chat/<date>.log, photos/<date>/*.jpg) as they happen, so the record survives a
+// database reset. Instagram ids are neither shown nor archived.
 import { SQL } from "bun";
+import { mkdir, rename } from "node:fs/promises";
 import { networkInterfaces } from "node:os";
 
 const PORT = Number(process.env.ADMIN_PORT ?? 8090);
@@ -10,7 +15,8 @@ const APP_PORT = Number(process.env.APP_PORT ?? 3000);
 const HTTPS_PORT = Number(process.env.HTTPS_PORT ?? 8443);
 const API_URL = process.env.API_URL ?? "http://127.0.0.1:54321";
 const PUBLIC_URL = process.env.PUBLIC_URL ?? "";
-const LOG_FILE = process.env.SERVER_LOG ?? `${import.meta.dir}/logs/server.log`;
+const LOG_DIR = `${import.meta.dir}/logs`;
+const LOG_FILE = process.env.SERVER_LOG ?? `${LOG_DIR}/server.log`;
 const db = new SQL(process.env.DB_URL ?? "postgresql://postgres:postgres@127.0.0.1:54322/postgres");
 
 // Interfaces whose Wi-Fi card runs in AP mode, i.e. this computer's hotspot.
@@ -165,11 +171,151 @@ async function serverLog(lines = 250) {
     });
 }
 
+// ---- Archive: chat and selfies to files -------------------------------------------
+
+const CHAR: Record<string, string> = { svg: "직접 꾸미기", dafeiyu: "DeepSeek짱", miku: "미쿠" };
+const RESULT: Record<string, string> = {
+  matched: "서로 O — 얼굴 공개",
+  ended: "끝남 (X)",
+  abandoned: "중간에 나감",
+};
+// Korean local time, "2026-12-17 17:36:05".
+const kst = (t: Date | string) =>
+  new Date(t).toLocaleString("sv-SE", { timeZone: "Asia/Seoul", hour12: false });
+const safe = (s: string) => s.replace(/[^\p{L}\p{N}_-]+/gu, "_").slice(0, 24) || "noname";
+const short = (id: string) => id.slice(0, 8);
+
+type ArchiveState = { lastMessageId: number; rooms: Record<string, string>; photos: string[] };
+const STATE_FILE = `${LOG_DIR}/archive-state.json`;
+
+async function loadState(): Promise<ArchiveState> {
+  try {
+    return (await Bun.file(STATE_FILE).json()) as ArchiveState;
+  } catch {
+    return { lastMessageId: 0, rooms: {}, photos: [] };
+  }
+}
+
+let archiving = false;
+async function archive() {
+  if (archiving) return;
+  archiving = true;
+  try {
+    const st = await loadState();
+    const photos = new Set(st.photos);
+    const lines: { at: number; text: string }[] = [];
+
+    const rooms = await db`
+      select r.id, r.created_at, a.nickname as a_nick, a.mbti as a_mbti, a.avatar->>'character' as a_char,
+             b.nickname as b_nick, b.mbti as b_mbti, b.avatar->>'character' as b_char,
+             r.a_selfie is not null as has_a, r.b_selfie is not null as has_b,
+             case
+               when r.status = 'matched' then 'matched'
+               when r.status = 'ended' then 'ended'
+               when now() < r.ends_at + interval '60 seconds' then 'live'
+               else 'abandoned'
+             end as state
+      from rooms r join players a on a.id = r.a_id join players b on b.id = r.b_id
+      order by r.created_at`;
+    for (const r of rooms) {
+      const tag = `[방 ${short(r.id)}]`;
+      if (!(r.id in st.rooms)) {
+        lines.push({
+          at: +new Date(r.created_at),
+          text: `${kst(r.created_at)} ${tag} ── 매칭: ${r.a_nick}(${r.a_mbti}·${CHAR[r.a_char] ?? "직접 꾸미기"}) ♥ ${r.b_nick}(${r.b_mbti}·${CHAR[r.b_char] ?? "직접 꾸미기"})`,
+        });
+      }
+      if (r.state !== "live" && st.rooms[r.id] !== r.state) {
+        lines.push({ at: Date.now(), text: `${kst(new Date())} ${tag} ── 결과: ${RESULT[r.state]}` });
+      }
+      st.rooms[r.id] = r.state;
+
+      for (const side of ["a", "b"] as const) {
+        const key = `${r.id}:${side}`;
+        if (!(side === "a" ? r.has_a : r.has_b) || photos.has(key)) continue;
+        const [row] = await db.unsafe(`select ${side}_selfie as selfie from rooms where id = $1`, [r.id]);
+        const data = String(row?.selfie ?? "");
+        const b64 = data.slice(data.indexOf(",") + 1);
+        if (!b64) continue;
+        const nick = side === "a" ? r.a_nick : r.b_nick;
+        // Named after the date's start, so a room's two photos sit together.
+        const started = kst(r.created_at);
+        const dir = `${LOG_DIR}/photos/${started.slice(0, 10)}`;
+        await mkdir(dir, { recursive: true });
+        const file = `${dir}/${started.slice(11).replaceAll(":", "")}_${short(r.id)}_${safe(nick)}.jpg`;
+        const now = kst(new Date());
+        await Bun.write(file, Buffer.from(b64, "base64"));
+        photos.add(key);
+        lines.push({ at: Date.now(), text: `${now} [방 ${short(r.id)}] ── 셀카 공개: ${nick} → ${file.slice(LOG_DIR.length + 1)}` });
+      }
+    }
+
+    const msgs = await db`
+      select m.id, m.created_at, m.room_id, m.body, p.nickname
+      from messages m join players p on p.id = m.sender_id
+      where m.id > ${st.lastMessageId}
+      order by m.id limit 2000`;
+    for (const m of msgs) {
+      lines.push({
+        at: +new Date(m.created_at),
+        text: `${kst(m.created_at)} [방 ${short(m.room_id)}] ${m.nickname}: ${String(m.body).replace(/\s*\n\s*/g, " ⏎ ")}`,
+      });
+      st.lastMessageId = Math.max(st.lastMessageId, Number(m.id));
+    }
+
+    // Append in time order, one file per Korean date.
+    lines.sort((x, y) => x.at - y.at);
+    const byDay = new Map<string, string[]>();
+    for (const l of lines) {
+      const day = l.text.slice(0, 10);
+      byDay.set(day, [...(byDay.get(day) ?? []), l.text]);
+    }
+    await mkdir(`${LOG_DIR}/chat`, { recursive: true });
+    for (const [day, ls] of byDay) {
+      const f = Bun.file(`${LOG_DIR}/chat/${day}.log`);
+      const old = (await f.exists()) ? await f.text() : "";
+      await Bun.write(f, old + ls.join("\n") + "\n");
+    }
+
+    st.photos = [...photos];
+    await Bun.write(`${STATE_FILE}.tmp`, JSON.stringify(st));
+    await rename(`${STATE_FILE}.tmp`, STATE_FILE);
+  } catch (e) {
+    console.error("[admin] archive failed:", e);
+  } finally {
+    archiving = false;
+  }
+}
+await mkdir(LOG_DIR, { recursive: true });
+void archive();
+setInterval(() => void archive(), 5000);
+
+// One room's transcript and selfies, for the admin page's room panel.
+async function room(id: string) {
+  const [r] = await db`
+    select r.id, r.status, r.created_at, r.ends_at, r.a_id, r.b_id, r.a_selfie, r.b_selfie,
+           a.nickname as a_nick, a.mbti as a_mbti, a.avatar->>'character' as a_char,
+           b.nickname as b_nick, b.mbti as b_mbti, b.avatar->>'character' as b_char
+    from rooms r join players a on a.id = r.a_id join players b on b.id = r.b_id
+    where r.id = ${id}`;
+  if (!r) return null;
+  const messages = await db`
+    select created_at as at, body, case when sender_id = ${r.a_id} then 'a' else 'b' end as side
+    from messages where room_id = ${id} order by id`;
+  const { a_id: _a, b_id: _b, ...rest } = r;
+  return { ...rest, messages };
+}
+
 Bun.serve({
   hostname: "127.0.0.1",
   port: PORT,
   async fetch(req) {
     const { pathname } = new URL(req.url);
+    const roomMatch = pathname.match(/^\/api\/room\/([0-9a-f-]{36})$/);
+    if (roomMatch) {
+      const r = await room(roomMatch[1]!);
+      return r ? Response.json(r, { headers: { "cache-control": "no-store" } }) : new Response("not found", { status: 404 });
+    }
     if (pathname === "/api/state") {
       const [h, d, log] = await Promise.all([
         health(),
@@ -177,7 +323,7 @@ Bun.serve({
         serverLog(),
       ]);
       return Response.json(
-        { at: new Date().toISOString(), addresses: addresses(), health: h, dating: d, log },
+        { at: new Date().toISOString(), addresses: addresses(), health: h, dating: d, log, logDir: LOG_DIR },
         { headers: { "cache-control": "no-store" } },
       );
     }
