@@ -33,13 +33,12 @@ export const CHARACTERS = [
   { id: "svg", label: "직접 꾸미기" },
   { id: "dafeiyu", label: "DeepSeek짱" },
   { id: "miku", label: "미쿠" },
-  { id: "mikupro", label: "하츠네 미쿠" },
 ] as const;
 export type CharacterId = (typeof CHARACTERS)[number]["id"];
 
 export const avatarSchema = z.object({
   // Profiles saved before characters existed have no field: they are the SVG avatar.
-  character: z.enum(["svg", "dafeiyu", "miku", "mikupro"]).default("svg"),
+  character: z.enum(["svg", "dafeiyu", "miku"]).default("svg"),
   hair: z.enum(["black", "brown", "blonde", "pink", "blue", "purple", "mint", "white"]),
   eyes: z.enum(["round", "sparkle", "smile", "wink", "sleepy"]),
   accessory: z.enum(["none", "cat", "glasses", "ribbon", "headphones", "crown"]),

@@ -1,7 +1,7 @@
 import type { Expr } from "./expression";
 
 // Model files live in public/live2d, which is git-ignored: both models' terms forbid
-// re-uploading them (the Live2D sample likewise ships only from live2d.com). See public/live2d/README.md.
+// re-uploading them. See public/live2d/README.md.
 
 /** Which part of the model to show, in model-height fractions: centre y and visible height. */
 export type Live2DFrame = { centerY: number; height: number };
@@ -86,31 +86,6 @@ export const LIVE2D_MODELS = [
       set("JawOpen", e.mouth);
       set("ParamMouthOpenY", e.mouth);
       set("ParamMouthForm", clamp(e.smile * 1.5 - 0.5, -1, 1));
-    },
-  },
-  {
-    id: "mikupro",
-    label: "하츠네 미쿠",
-    url: "/live2d/mikupro/model.model3.json",
-    face: { centerY: 0.14, height: 0.24 },
-    upper: { centerY: 0.22, height: 0.42 },
-    credit: "하츠네 미쿠 샘플 모델 — 일러스트 Crypton Future Media, 모델링 Live2D",
-    // Live2D's standard parameter set; the body follows the head a little.
-    drive: (set, e) => {
-      const angleX = clamp(e.yaw * 30, -30, 30);
-      const angleY = clamp(e.pitch * 30, -30, 30);
-      const angleZ = clamp(-e.roll * 1.2, -30, 30);
-      set("ParamAngleX", angleX);
-      set("ParamAngleY", angleY);
-      set("ParamAngleZ", angleZ);
-      set("ParamBodyAngleX", angleX / 3);
-      set("ParamBodyAngleZ", angleZ / 3);
-      set("ParamEyeROpen", clamp((1 - e.blinkL) * 1.1, 0, 1));
-      set("ParamEyeLOpen", clamp((1 - e.blinkR) * 1.1, 0, 1));
-      set("ParamEyeLSmile", clamp((e.smile - 0.3) / 0.6));
-      set("ParamEyeRSmile", clamp((e.smile - 0.3) / 0.6));
-      set("ParamMouthOpenY", e.mouth);
-      set("ParamMouthForm", clamp(e.smile * 2 - 1, -1, 1));
     },
   },
 ] as const satisfies readonly Live2DModelDef[];
