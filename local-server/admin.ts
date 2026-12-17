@@ -173,7 +173,7 @@ async function serverLog(lines = 250) {
 
 // ---- Archive: chat and selfies to files -------------------------------------------
 
-const CHAR: Record<string, string> = { svg: "직접 꾸미기", dafeiyu: "DeepSeek짱", miku: "미쿠", mikupro: "하츠네 미쿠" };
+const CHAR: Record<string, string> = { svg: "직접 꾸미기", dafeiyu: "DeepSeek짱", miku: "미쿠" };
 const RESULT: Record<string, string> = {
   matched: "서로 O — 얼굴 공개",
   ended: "끝남 (X)",
