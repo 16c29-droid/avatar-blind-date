@@ -6,6 +6,7 @@ machine that serves the app builds this folder itself from the official sources:
 
   python3 scripts/setup-live2d.py                      # runtime + DeepSeek-chan
   python3 scripts/setup-live2d.py --miku ~/Downloads/New1007-RetrynowMiku.zip
+  python3 scripts/setup-live2d.py --miku-sample ~/Downloads/miku_ja.zip
 
 - Runtime: pixi.js 6.5.10, pixi-live2d-display 0.4 (patched) and Live2D Cubism Core,
   taken from the deepseek-harness-kr npm package (checked against its npm integrity hash),
@@ -13,6 +14,8 @@ machine that serves the app builds this folder itself from the official sources:
 - DeepSeek-chan (大肥鱼): https://github.com/YJackie-Li/DeepSeek-chan (pinned commit).
 - RetrynowMiku: only from the creators (https://ko-fi.com/rubybee or their Bilibili
   workshop); pass the downloaded zip with --miku.
+- Hatsune Miku sample (Live2D's official free sample, PRO version): download from
+  https://www.live2d.com/download/sample-data/ and pass the zip with --miku-sample.
 
 Textures are downscaled (needs Pillow: `pip install pillow`) so phones can hold them.
 """
@@ -184,6 +187,32 @@ def install_miku(zip_path: Path) -> None:
     write_model3(dest, len(textures), False, ["ParamEyeLOpen", "ParamEyeROpen"])
 
 
+def install_miku_sample(zip_path: Path) -> None:
+    log(f"installing the Hatsune Miku sample (PRO) from {zip_path}")
+    dest = OUT / "mikupro"
+    shutil.rmtree(dest, ignore_errors=True)
+    (dest / "tex").mkdir(parents=True)
+    with zipfile.ZipFile(zip_path) as z:
+        names = z.namelist()
+
+        def one(suffix: str) -> str:
+            hits = [n for n in names if n.endswith(suffix)]
+            if len(hits) != 1:
+                sys.exit(f"{zip_path}: expected one {suffix}, found {len(hits)}")
+            return hits[0]
+
+        (dest / "model.moc3").write_bytes(z.read(one("runtime/miku_sample_t04.moc3")))
+        (dest / "physics3.json").write_bytes(z.read(one("runtime/miku_sample_t04.physics3.json")))
+        (dest / "cdi3.json").write_bytes(z.read(one("runtime/miku_sample_t04.cdi3.json")))
+        (dest / "idle.motion3.json").write_bytes(z.read(one("runtime/motion/miku_01.motion3.json")))
+        (dest / "ReadMe.txt").write_bytes(z.read(one("miku_pro/ReadMe.txt")))
+        textures = sorted(n for n in names if "miku_sample_t04.2048/texture_" in n and n.endswith(".png"))
+        for i, name in enumerate(textures):
+            (dest / "tex" / f"texture_{i:02d}.png").write_bytes(z.read(name))
+    resize_textures(dest / "tex", 2)
+    write_model3(dest, len(textures), True, ["ParamEyeLOpen", "ParamEyeROpen"])
+
+
 README = """Live2D files for avatar-blind-date. Built by scripts/setup-live2d.py; never commit them.
 
 vendor/live2dcubismcore.min.js — Live2D Cubism Core, Live2D Proprietary Software License.
@@ -200,13 +229,18 @@ miku/ — RetrynowMiku (Hatsune Miku "いますぐ輪廻" fan model). Art: Ruby_
   Unofficial fan work; personal, non-commercial use only; no re-uploading. Official sources:
   https://ko-fi.com/rubybee and the creators' Bilibili workshop. See miku/terms-of-use.jpg.
 
-Textures are downscaled to a quarter for runtime only.
+mikupro/ — Hatsune Miku sample model, PRO version. Illustration: Crypton Future Media, INC.,
+  modelling: Live2D Inc. Live2D Free Material License Agreement (general users and small
+  businesses may use it after agreeing). https://www.live2d.com/download/sample-data/
+
+Textures are downscaled to 1024px for runtime only.
 """
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--miku", type=Path, help="RetrynowMiku zip downloaded from the creators")
+    parser.add_argument("--miku-sample", type=Path, help="Live2D's Hatsune Miku sample zip (miku_ja.zip)")
     parser.add_argument("--skip-dafeiyu", action="store_true")
     args = parser.parse_args()
 
@@ -218,6 +252,10 @@ def main() -> None:
         install_miku(args.miku.expanduser())
     else:
         log("no --miku zip given: the Miku character stays hidden in the app")
+    if args.miku_sample:
+        install_miku_sample(args.miku_sample.expanduser())
+    else:
+        log("no --miku-sample zip given: the sample Miku stays hidden in the app")
     (OUT / "README.md").write_text(README, encoding="utf-8")
     log(f"done: {OUT}")
 
