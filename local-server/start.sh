@@ -138,6 +138,7 @@ say "  this computer : https://localhost:$HTTPS_PORT"
 say "  phones (Wi-Fi): $public_url"
 say "  (browsers warn about the certificate once; optional CA: $public_url/local-ca.crt)"
 say "  admin page    : http://localhost:$ADMIN_PORT (this computer only)"
+export LOCAL_SERVER_DIR="$here"
 caddy run --adapter caddyfile --config "$here/Caddyfile" &
 caddy_pid=$!
 trap 'kill "$app_pid" "$admin_pid" "$caddy_pid" 2>/dev/null || true' EXIT INT TERM

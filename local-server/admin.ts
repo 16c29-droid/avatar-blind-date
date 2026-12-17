@@ -9,6 +9,7 @@
 import { SQL } from "bun";
 import { mkdir, rename } from "node:fs/promises";
 import { networkInterfaces } from "node:os";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 
 const PORT = Number(process.env.ADMIN_PORT ?? 8090);
 const APP_PORT = Number(process.env.APP_PORT ?? 3000);
@@ -16,6 +17,9 @@ const HTTPS_PORT = Number(process.env.HTTPS_PORT ?? 8443);
 const API_URL = process.env.API_URL ?? "http://127.0.0.1:54321";
 const PUBLIC_URL = process.env.PUBLIC_URL ?? "";
 const LOG_DIR = `${import.meta.dir}/logs`;
+// While this file exists, Caddy shows phones maintenance.html instead of the app.
+const MAINTENANCE_FLAG = `${LOG_DIR}/MAINTENANCE`;
+const maintenanceOn = () => existsSync(MAINTENANCE_FLAG);
 const LOG_FILE = process.env.SERVER_LOG ?? `${LOG_DIR}/server.log`;
 const db = new SQL(process.env.DB_URL ?? "postgresql://postgres:postgres@127.0.0.1:54322/postgres");
 
@@ -316,6 +320,17 @@ Bun.serve({
       const r = await room(roomMatch[1]!);
       return r ? Response.json(r, { headers: { "cache-control": "no-store" } }) : new Response("not found", { status: 404 });
     }
+    if (pathname === "/api/maintenance" && req.method === "POST") {
+      // Only this page's own requests: a cross-site form cannot send JSON with this header.
+      if (req.headers.get("content-type") !== "application/json") return new Response("bad request", { status: 400 });
+      const body = (await req.json().catch(() => null)) as { on?: unknown } | null;
+      if (typeof body?.on !== "boolean") return new Response("bad request", { status: 400 });
+      if (body.on) {
+        mkdirSync(LOG_DIR, { recursive: true });
+        writeFileSync(MAINTENANCE_FLAG, new Date().toISOString() + "\n");
+      } else rmSync(MAINTENANCE_FLAG, { force: true });
+      return Response.json({ maintenance: maintenanceOn() });
+    }
     if (pathname === "/api/state") {
       const [h, d, log] = await Promise.all([
         health(),
@@ -323,7 +338,15 @@ Bun.serve({
         serverLog(),
       ]);
       return Response.json(
-        { at: new Date().toISOString(), addresses: addresses(), health: h, dating: d, log, logDir: LOG_DIR },
+        {
+          at: new Date().toISOString(),
+          addresses: addresses(),
+          health: h,
+          dating: d,
+          log,
+          logDir: LOG_DIR,
+          maintenance: maintenanceOn(),
+        },
         { headers: { "cache-control": "no-store" } },
       );
     }

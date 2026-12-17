@@ -102,6 +102,8 @@
     word-break: break-word; }
   .bubble.b { align-self: flex-end; background: var(--pink-soft); }
   .bubble .meta { display: block; font-size: 11px; color: var(--muted); margin-bottom: 2px; }
+  .maint { background: #fff4d6; color: #7a5200; border-bottom: 1px solid #f0d58a; padding: 10px 24px; font-size: 14px; }
+  .maint button, #maint-on { margin-left: 8px; border: 0; border-radius: 999px; padding: 4px 12px; cursor: pointer; background: #3a2a4a; color: #fff; }
   .error-box { color: var(--red); background: var(--red-soft); border-radius: 10px; padding: 10px 12px; }
 </style>
 </head>
@@ -111,6 +113,10 @@
   <div class="health" id="health"></div>
   <div class="updated" id="updated">불러오는 중…</div>
 </header>
+<div class="maint" id="maint" hidden>
+  <b>점검 모드</b> — 휴대폰에는 "점검 중" 안내만 보이고, 이 컴퓨터에서만 사이트가 열려요.
+  <button type="button" id="maint-off">점검 끝내기</button>
+</div>
 
 <main>
   <section class="span-12">
@@ -120,6 +126,7 @@
       <button type="button" id="copy">복사</button>
     </div>
     <p class="hint" id="site-hint"></p>
+    <p class="hint"><button type="button" id="maint-on">점검 모드 켜기</button> 휴대폰에 "점검 중" 안내를 띄웁니다(진행 중인 데이트도 끊겨요).</p>
     <div class="addr" id="addresses"></div>
   </section>
 
@@ -322,8 +329,18 @@ document.addEventListener("click", (e) => {
 $("room-close").addEventListener("click", () => $("room").close());
 $("room").addEventListener("close", () => (openRoom = null));
 
+async function setMaintenance(on) {
+  if (on && !confirm("점검 모드를 켤까요? 휴대폰에서는 사이트 대신 점검 안내가 보이고, 진행 중인 데이트도 끊겨요.")) return;
+  await fetch("/api/maintenance", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ on }) });
+  await refresh();
+}
+$("maint-on").addEventListener("click", () => setMaintenance(true));
+$("maint-off").addEventListener("click", () => setMaintenance(false));
+
 function render() {
   if (!last) return;
+  $("maint").hidden = !last.maintenance;
+  $("maint-on").disabled = !!last.maintenance;
   const now = new Date(Date.now() + skew);
   renderHealth(last.health);
   renderAddresses(last.addresses);

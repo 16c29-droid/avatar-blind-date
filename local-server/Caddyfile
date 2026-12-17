@@ -27,6 +27,22 @@ https://{$LAN_IP}:{$HTTPS_PORT:8443}, https://localhost:{$HTTPS_PORT:8443} {
 		file_server
 	}
 
+	# Maintenance: while logs/MAINTENANCE exists, every device but this computer gets
+	# maintenance.html instead of the app (the admin page switches it; no restart).
+	@maintenance {
+		file {
+			root {$LOCAL_SERVER_DIR}/logs
+			try_files /MAINTENANCE
+		}
+		not remote_ip 127.0.0.1/8 ::1 {$LAN_IP}
+	}
+	handle @maintenance {
+		root * {$LOCAL_SERVER_DIR}
+		rewrite * /maintenance.html
+		header Cache-Control no-store
+		file_server
+	}
+
 	# Supabase REST + Realtime (websocket) under /sb, so the browser talks to one origin.
 	handle_path /sb/* {
 		reverse_proxy 127.0.0.1:{$SUPABASE_API_PORT:54321}
