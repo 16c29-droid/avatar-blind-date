@@ -135,6 +135,54 @@ def write_model3(dest: Path, textures: int, motion: bool, blink_ids: list[str]) 
     (dest / "model.model3.json").write_text(json.dumps(model, indent=1), encoding="utf-8")
 
 
+# The creators' VTube Studio hotkeys (expressions and pose animations), copied under
+# ASCII names that src/lib/live2d-models.ts lists. Outfit and prop toggles are left out.
+DAFEIYU_EXPRESSIONS = {
+    "脸红": "blush",
+    "爱心眼": "heart_eyes",
+    "圈圈眼": "swirl_eyes",
+    "＞＜": "xx_eyes",
+    "屑屑眼": "smug_eyes",
+    "流泪": "tears",
+    "流冷汗": "sweat",
+    "黑脸": "gloom",
+    "兔牙": "fang",
+    "加载": "loading",
+    "黑框眼镜": "glasses",
+    "单片眼镜": "monocle",
+    "钢盆": "basin",
+    "前倾": "lean",
+}
+DAFEIYU_MOTIONS = {
+    "默认手切举手": "chest_on",
+    "举手切默认手": "chest_off",
+    "竖手指切出来动画": "finger_on",
+    "竖手指切回默认": "finger_off",
+    "狗尾草切换出来": "grass_on",
+    "狗尾草切回默认手": "grass_off",
+}
+MIKU_EXPRESSIONS = {
+    "Blush": "blush",
+    "side Blush": "side_blush",
+    "Crying": "crying",
+    "Tears": "tears",
+    "Dead Eyes": "dead_eyes",
+    "Squinny Eyes": "squint_eyes",
+    "Star": "star",
+    "Fanged Smile": "fang",
+    "Gloom": "gloom",
+    "Sweat Drop": "sweat",
+    "Wide Mouth": "wide_mouth",
+    "Pink Paint": "pink_paint",
+    "School Uniform": "uniform",
+    "Uniform Magic Eyes": "magic_eyes",
+    "Hand on Chest Pose": "hand_chest",
+    "Open Arms": "open_arms",
+    "Hold Staff2": "staff2",
+    "Item Behind Back": "behind_back",
+}
+
+
 def install_dafeiyu() -> None:
     log("fetching DeepSeek-chan from the author's GitHub")
     with tempfile.TemporaryDirectory() as tmp:
@@ -150,6 +198,12 @@ def install_dafeiyu() -> None:
         shutil.copy(repo / "大肥鱼.cdi3.json", dest / "cdi3.json")
         shutil.copy(repo / "Animation" / "IDLE.motion3.json", dest / "idle.motion3.json")
         shutil.copy(repo / "README.md", dest / "README-original.md")
+        (dest / "exp").mkdir()
+        for name, ident in DAFEIYU_EXPRESSIONS.items():
+            shutil.copy(repo / "Exp3" / f"{name}.exp3.json", dest / "exp" / f"{ident}.exp3.json")
+        (dest / "motion").mkdir()
+        for name, ident in DAFEIYU_MOTIONS.items():
+            shutil.copy(repo / "Animation" / f"{name}.motion3.json", dest / "motion" / f"{ident}.motion3.json")
         textures = sorted((repo / "大肥鱼.4096").glob("texture_*.png"))
         for i, png in enumerate(textures):
             shutil.copy(png, dest / "tex" / f"texture_{i:02d}.png")
@@ -174,6 +228,9 @@ def install_miku(zip_path: Path) -> None:
         (dest / "model.moc3").write_bytes(z.read(one("RetrynowMiku.moc3")))
         (dest / "physics3.json").write_bytes(z.read(one("RetrynowMiku.physics3.json")))
         (dest / "cdi3.json").write_bytes(z.read(one("RetrynowMiku.cdi3.json")))
+        (dest / "exp").mkdir()
+        for name, ident in MIKU_EXPRESSIONS.items():
+            (dest / "exp" / f"{ident}.exp3.json").write_bytes(z.read(one(f"/{name}.exp3.json")))
         terms = [n for n in names if n.endswith("English - Read Before Use.jpg")]
         if terms:
             (dest / "terms-of-use.jpg").write_bytes(z.read(terms[0]))

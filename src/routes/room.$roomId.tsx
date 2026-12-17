@@ -5,6 +5,7 @@ import { Circle, LogOut, Send, Timer, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
+import { ActionPicker } from "@/components/ActionPicker";
 import { AvatarViewToggle } from "@/components/AvatarViewToggle";
 import { CharacterAvatar } from "@/components/CharacterAvatar";
 import { FaceLink } from "@/components/FaceLink";
@@ -24,6 +25,7 @@ import type { Choice } from "@/lib/dating";
 import { choose, getRoom, sendMessage, submitReveal } from "@/lib/dating.functions";
 import { useAvatarView } from "@/lib/avatar-view";
 import { createExprStore } from "@/lib/expression";
+import { createActionStore } from "@/lib/live2d-actions";
 import { live2dModel } from "@/lib/live2d-models";
 import { useToken } from "@/lib/session";
 import { usePing } from "@/lib/use-ping";
@@ -86,6 +88,8 @@ function RoomPage() {
 
   const [myFace] = useState(createExprStore);
   const [partnerFace] = useState(createExprStore);
+  const [myActions] = useState(createActionStore);
+  const [partnerActions] = useState(createActionStore);
   const view = useAvatarView();
 
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -165,6 +169,8 @@ function RoomPage() {
     );
   }
 
+  const myModel = live2dModel(data.me.avatar.character);
+  const partnerModel = live2dModel(data.partner.avatar.character);
   const remainingMs = Date.parse(data.endsAt) - (nowMs + data.offset);
   const seconds = Math.max(0, Math.ceil(remainingMs / 1000));
   const clock = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
@@ -180,9 +186,9 @@ function RoomPage() {
   };
 
   return (
-    <div className="grid h-full grid-cols-1 grid-rows-[42%_minmax(0,1fr)] bg-stage md:grid-cols-[minmax(0,1fr)_400px] md:grid-rows-1">
-      <section className="bg-stage-gradient relative min-h-0 overflow-hidden">
-        <div className="absolute top-4 left-4 z-10 flex items-center gap-2">
+    <div className="grid h-full grid-cols-1 grid-rows-[46%_minmax(0,1fr)] bg-stage md:grid-cols-[minmax(0,1fr)_400px] md:grid-rows-1">
+      <section className="bg-stage-gradient flex min-h-0 flex-col overflow-hidden">
+        <div className="flex items-center gap-2 px-3 pt-3 md:px-4 md:pt-4">
           <span
             className={cn(
               "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 font-display text-base",
@@ -219,32 +225,49 @@ function RoomPage() {
               </AlertDialogFooter>
             </AlertDialogContent>
           </AlertDialog>
+          {(myModel || partnerModel) && <AvatarViewToggle className="ml-auto" />}
         </div>
 
-        <div className="flex h-full items-end justify-center">
-          <CharacterAvatar
-            store={partnerFace}
-            config={data.partner.avatar}
-            view={view}
-            className="h-[88%] max-h-[640px] w-full"
-          />
-        </div>
-        {live2dModel(data.partner.avatar.character) && (
-          <AvatarViewToggle className="absolute right-4 bottom-5 z-10" />
-        )}
-        <div className="absolute bottom-5 left-4 rounded-full bg-stage/70 px-4 py-2 text-stage-foreground">
-          <span className="font-display text-xl">{data.partner.nickname}</span>
-          <span className="ml-2 text-xs opacity-80">{data.partner.mbti}</span>
-        </div>
-
-        <div className="bg-candy absolute top-4 right-4 flex h-32 w-28 flex-col items-center justify-end overflow-hidden rounded-2xl border-2 border-card shadow-pop md:h-52 md:w-44">
-          <CharacterAvatar store={myFace} config={data.me.avatar} className="size-28 md:size-44" />
-          <div className="absolute top-1.5 left-1.5">
-            <FaceLink roomId={roomId} mine={myFace} partner={partnerFace} />
-          </div>
-          <span className="absolute bottom-1 rounded-full bg-background/85 px-2 text-xs text-foreground">
-            나
-          </span>
+        {/* Both characters at the same size, partner on the left. */}
+        <div className="grid min-h-0 flex-1 grid-cols-2 gap-2 p-2 md:gap-4 md:p-4">
+          <figure className="relative min-h-0 overflow-hidden rounded-2xl bg-background/10">
+            <CharacterAvatar
+              store={partnerFace}
+              actions={partnerActions}
+              config={data.partner.avatar}
+              view={view}
+              className="h-full w-full"
+            />
+            <figcaption className="absolute bottom-2 left-2 rounded-full bg-stage/70 px-3 py-1 text-stage-foreground">
+              <span className="font-display text-base md:text-xl">{data.partner.nickname}</span>
+              <span className="ml-1.5 text-xs opacity-80">{data.partner.mbti}</span>
+            </figcaption>
+          </figure>
+          <figure className="bg-candy relative min-h-0 overflow-hidden rounded-2xl">
+            <CharacterAvatar
+              store={myFace}
+              actions={myActions}
+              config={data.me.avatar}
+              view={view}
+              className="h-full w-full"
+            />
+            <div className="absolute top-2 left-2 flex flex-col items-start gap-1.5">
+              <FaceLink
+                roomId={roomId}
+                mine={myFace}
+                partner={partnerFace}
+                myActions={myActions}
+                partnerActions={partnerActions}
+                {...(partnerModel ? { partnerActionList: partnerModel.actions } : {})}
+              />
+              {myModel && myModel.actions.length > 0 && (
+                <ActionPicker model={myModel} store={myActions} />
+              )}
+            </div>
+            <figcaption className="absolute bottom-2 left-2 rounded-full bg-background/85 px-3 py-1 text-xs text-foreground">
+              나 · {data.me.nickname}
+            </figcaption>
+          </figure>
         </div>
       </section>
 

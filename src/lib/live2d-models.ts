@@ -1,4 +1,5 @@
 import type { Expr } from "./expression";
+import type { Live2DAction } from "./live2d-actions";
 
 // Model files live in public/live2d, which is git-ignored: both models' terms forbid
 // re-uploading them. See public/live2d/README.md.
@@ -12,6 +13,10 @@ export type Live2DModelDef = {
   id: string;
   label: string;
   url: string;
+  /** Folder holding the model's exp/ and motion/ files. */
+  dir: string;
+  /** Expressions and poses the player can switch on (see live2d-actions). */
+  actions: readonly Live2DAction[];
   /** Face close-up framing. */
   face: Live2DFrame;
   /** Head to waist. */
@@ -39,6 +44,26 @@ export const LIVE2D_MODELS = [
     id: "dafeiyu",
     label: "DeepSeek짱",
     url: "/live2d/dafeiyu/model.model3.json",
+    dir: "/live2d/dafeiyu",
+    actions: [
+      { id: "blush", label: "볼 빨개짐", kind: "exp", category: "face" },
+      { id: "heart_eyes", label: "하트 눈", kind: "exp", group: "eyes", category: "face" },
+      { id: "swirl_eyes", label: "빙글빙글 눈", kind: "exp", group: "eyes", category: "face" },
+      { id: "xx_eyes", label: "＞＜", kind: "exp", group: "eyes", category: "face" },
+      { id: "smug_eyes", label: "능글 눈", kind: "exp", group: "eyes", category: "face" },
+      { id: "tears", label: "눈물", kind: "exp", category: "face" },
+      { id: "sweat", label: "식은땀", kind: "exp", category: "face" },
+      { id: "gloom", label: "그늘진 얼굴", kind: "exp", category: "face" },
+      { id: "fang", label: "토끼 이빨", kind: "exp", category: "face" },
+      { id: "chest", label: "가슴에 손", kind: "pose", group: "hand", category: "body" },
+      { id: "finger", label: "검지 척", kind: "pose", group: "hand", category: "body" },
+      { id: "grass", label: "강아지풀", kind: "pose", group: "hand", category: "body" },
+      { id: "lean", label: "앞으로 숙이기", kind: "exp", category: "body" },
+      { id: "glasses", label: "뿔테 안경", kind: "exp", group: "glasses", category: "deco" },
+      { id: "monocle", label: "외알 안경", kind: "exp", group: "glasses", category: "deco" },
+      { id: "basin", label: "양푼 모자", kind: "exp", category: "deco" },
+      { id: "loading", label: "로딩 중", kind: "exp", category: "deco" },
+    ],
     face: { centerY: 0.165, height: 0.19 },
     upper: { centerY: 0.24, height: 0.42 },
     credit: "DeepSeek-chan(大肥鱼) — 원화·분할 神宫凉子, Live2D 모델링 霓虹猫_NeonNeko",
@@ -71,6 +96,28 @@ export const LIVE2D_MODELS = [
     id: "miku",
     label: "미쿠",
     url: "/live2d/miku/model.model3.json",
+    dir: "/live2d/miku",
+    // The creators' other arm poses leave a see-through arm in this renderer; left out.
+    actions: [
+      { id: "blush", label: "볼 빨개짐", kind: "exp", category: "face" },
+      { id: "side_blush", label: "수줍음", kind: "exp", category: "face" },
+      { id: "star", label: "반짝 별", kind: "exp", category: "face" },
+      { id: "fang", label: "송곳니 미소", kind: "exp", category: "face" },
+      { id: "wide_mouth", label: "입 크게", kind: "exp", category: "face" },
+      { id: "squint_eyes", label: "실눈", kind: "exp", group: "eyes", category: "face" },
+      { id: "dead_eyes", label: "멍한 눈", kind: "exp", group: "eyes", category: "face" },
+      { id: "tears", label: "눈물", kind: "exp", category: "face" },
+      { id: "crying", label: "엉엉", kind: "exp", category: "face" },
+      { id: "gloom", label: "시무룩", kind: "exp", category: "face" },
+      { id: "sweat", label: "땀방울", kind: "exp", category: "face" },
+      { id: "hand_chest", label: "가슴에 손", kind: "exp", group: "pose", category: "body" },
+      { id: "open_arms", label: "팔 벌리기(교복)", kind: "exp", group: "pose", category: "body" },
+      { id: "behind_back", label: "뒷짐", kind: "exp", group: "pose", category: "body" },
+      { id: "staff2", label: "지팡이 들기", kind: "exp", group: "pose", category: "body" },
+      { id: "uniform", label: "교복", kind: "exp", group: "outfit", category: "deco" },
+      { id: "magic_eyes", label: "교복 + 마법 눈", kind: "exp", group: "outfit", category: "deco" },
+      { id: "pink_paint", label: "핑크 물감", kind: "exp", category: "deco" },
+    ],
     face: { centerY: 0.11, height: 0.16 },
     upper: { centerY: 0.19, height: 0.34 },
     // The creators' own "Watermark" hotkey (S+Y in their guide) turns the banner off.

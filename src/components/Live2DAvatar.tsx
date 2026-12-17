@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import type { Expr, ExprStore } from "@/lib/expression";
+import { ActionPlayer, type ActionStore, type ParamModel } from "@/lib/live2d-actions";
 import type { Live2DFrame, Live2DModelDef } from "@/lib/live2d-models";
 
 // Everything under public/live2d stays out of git (see public/live2d/README.md). The
@@ -19,7 +20,7 @@ type InternalModel = {
   height: number;
   coreModel: CoreModel;
   eyeBlink?: unknown;
-  on: (event: "afterMotionUpdate", listener: () => void) => void;
+  on: (event: "beforeMotionUpdate" | "afterMotionUpdate", listener: () => void) => void;
 };
 type Model = {
   internalModel: InternalModel;
@@ -73,9 +74,12 @@ function loadLive2D(): Promise<PixiGlobal> {
   return scriptsPromise;
 }
 
-type CoreModel = {
+type CoreModel = ParamModel & {
   setParameterValueById: (id: string, value: number, weight?: number) => void;
 };
+
+const NO_ACTIONS: readonly string[] = [];
+const noActions = () => NO_ACTIONS;
 
 type Status = "loading" | "ready" | "error";
 
@@ -83,11 +87,14 @@ type Status = "loading" | "ready" | "error";
 export function Live2DAvatar({
   model: def,
   getExpr,
+  getActions = noActions,
   frame,
   className,
 }: {
   model: Live2DModelDef;
   getExpr: () => Expr | null;
+  /** Active expression and pose ids (see live2d-actions). */
+  getActions?: () => readonly string[];
   /** Defaults to the model's face close-up. */
   frame?: Live2DFrame;
   className?: string;
@@ -95,6 +102,8 @@ export function Live2DAvatar({
   const host = useRef<HTMLDivElement>(null);
   const getExprRef = useRef(getExpr);
   getExprRef.current = getExpr;
+  const getActionsRef = useRef(getActions);
+  getActionsRef.current = getActions;
   // Changing the frame only refits the loaded model; it is not loaded again.
   const frameRef = useRef(frame);
   frameRef.current = frame;
@@ -132,6 +141,8 @@ export function Live2DAvatar({
       app.stage.addChild(model);
       const internal = model.internalModel;
       const naturalBlink = internal.eyeBlink;
+      const actions = new ActionPlayer(internal.coreModel, def.dir, def.actions);
+      internal.on("beforeMotionUpdate", () => actions.reset());
 
       internal.on("afterMotionUpdate", () => {
         const expr = getExprRef.current();
@@ -140,6 +151,9 @@ export function Live2DAvatar({
         const set = (id: string, v: number) => internal.coreModel.setParameterValueById(id, v);
         for (const [id, v] of Object.entries(def.fixed ?? {})) set(id, v);
         if (expr) def.drive(set, expr);
+        const now = performance.now() / 1000;
+        actions.setActive(getActionsRef.current(), now);
+        actions.apply(now);
       });
 
       const fit = () => {
@@ -148,10 +162,14 @@ export function Live2DAvatar({
         const mw = internal.width;
         const mh = internal.height;
         const view = frameRef.current ?? def.face;
-        const scale = h / (mh * view.height);
+        // The frame is a square of the model; it fits the box's shorter side. A tall box
+        // keeps it near the top and shows more of the body below.
+        const side = Math.min(w, h);
+        const scale = side / (mh * view.height);
+        const top = (h - side) * (h > w ? 0.2 : 0.5);
         model.scale.set(scale);
         model.x = (w - mw * scale) / 2;
-        model.y = h / 2 - mh * view.centerY * scale;
+        model.y = top + side / 2 - mh * view.centerY * scale;
       };
       fit();
       refit.current = fit;
@@ -195,13 +213,17 @@ export function Live2DAvatar({
 /** Live2D avatar that follows a live expression store (see FaceLink). */
 export function LiveLive2DAvatar({
   store,
+  actions,
   ...rest
 }: {
   store: ExprStore;
+  actions?: ActionStore;
   model: Live2DModelDef;
   frame?: Live2DFrame;
   className?: string;
 }) {
-  // Reads the store on every model frame; no React re-render per expression.
-  return <Live2DAvatar getExpr={store.get} {...rest} />;
+  // Reads the stores on every model frame; no React re-render per expression.
+  return (
+    <Live2DAvatar getExpr={store.get} {...(actions ? { getActions: actions.get } : {})} {...rest} />
+  );
 }

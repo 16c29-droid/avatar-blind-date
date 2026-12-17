@@ -1,11 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 
 import { LiveAvatar } from "@/components/Avatar";
 import { LiveLive2DAvatar } from "@/components/Live2DAvatar";
 import { DEFAULT_AVATAR } from "@/lib/dating";
 import { createExprStore, useExpr, type Expr } from "@/lib/expression";
 import { startFaceTracker, type TrackerStatus } from "@/lib/face-tracker";
+import { createActionStore, toggleAction } from "@/lib/live2d-actions";
 import { FRAME_FULL, LIVE2D_MODELS } from "@/lib/live2d-models";
 
 const VIEWS = [
@@ -38,6 +39,8 @@ function FaceTest() {
   const [view, setView] = useState<(typeof VIEWS)[number]["id"]>("face");
   const [modelIndex, setModelIndex] = useState(0);
   const model = LIVE2D_MODELS[modelIndex] ?? LIVE2D_MODELS[0];
+  const actions = useMemo(createActionStore, []);
+  const active = useSyncExternalStore(actions.subscribe, actions.get, actions.get);
 
   useEffect(() => {
     let count = 0;
@@ -75,7 +78,10 @@ function FaceTest() {
           <button
             key={m.id}
             type="button"
-            onClick={() => setModelIndex(i)}
+            onClick={() => {
+              actions.set([]);
+              setModelIndex(i);
+            }}
             aria-pressed={i === modelIndex}
             className="rounded-full border px-3 py-1 text-xs aria-pressed:bg-foreground aria-pressed:text-background"
           >
@@ -100,6 +106,7 @@ function FaceTest() {
           <LiveLive2DAvatar
             key={model.id}
             store={store}
+            actions={actions}
             model={model}
             frame={view === "full" ? FRAME_FULL : view === "upper" ? model.upper : model.face}
             className="aspect-square w-full rounded-xl bg-gradient-to-b from-pink-100 to-violet-100"
@@ -112,6 +119,20 @@ function FaceTest() {
           <LiveAvatar store={store} config={DEFAULT_AVATAR} className="aspect-square w-full" />
           <figcaption className="mt-2 text-xs text-muted-foreground">기존 SVG 아바타</figcaption>
         </figure>
+      </div>
+
+      <div className="flex flex-wrap gap-1.5" data-testid="actions">
+        {model.actions.map((a) => (
+          <button
+            key={a.id}
+            type="button"
+            aria-pressed={active.includes(a.id)}
+            onClick={() => actions.set(toggleAction(model.actions, active, a.id))}
+            className="rounded-full border px-2.5 py-1 text-xs aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+          >
+            {a.label}
+          </button>
+        ))}
       </div>
 
       <dl

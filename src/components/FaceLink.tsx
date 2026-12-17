@@ -4,22 +4,33 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { decodeExpr, encodeExpr, lerpExpr, type Expr, type ExprStore } from "@/lib/expression";
 import { startFaceTracker, type TrackerStatus } from "@/lib/face-tracker";
+import { cleanActions, type ActionStore, type Live2DAction } from "@/lib/live2d-actions";
 
 const SEND_EVERY_MS = 100;
+// Actions go out when they change and again now and then, for a partner who joined late.
+const ACTIONS_RESEND_MS = 3000;
+const NO_ACTIONS: readonly Live2DAction[] = [];
 
 /**
  * Reads the front camera (see face-tracker), drives `mine`, and swaps expressions
- * with the partner over a realtime broadcast. The camera picture itself is never
- * shown or sent.
+ * with the partner over a realtime broadcast, along with the expressions and poses
+ * each player switched on. The camera picture itself is never shown or sent.
  */
 export function FaceLink({
   roomId,
   mine,
   partner,
+  myActions,
+  partnerActions,
+  partnerActionList = NO_ACTIONS,
 }: {
   roomId: string;
   mine: ExprStore;
   partner: ExprStore;
+  myActions?: ActionStore;
+  partnerActions?: ActionStore;
+  /** What the partner's character can do; anything else received is ignored. */
+  partnerActionList?: readonly Live2DAction[];
 }) {
   const [status, setStatus] = useState<TrackerStatus>("starting");
   const [attempt, setAttempt] = useState(0);
@@ -39,9 +50,23 @@ export function FaceLink({
         const expr = decodeExpr(values);
         if (expr) partnerTarget = expr;
       })
+      .on("broadcast", { event: "actions" }, (message) => {
+        const payload: unknown = message["payload"];
+        const ids =
+          payload && typeof payload === "object" ? (payload as Record<string, unknown>)["a"] : null;
+        partnerActions?.set(cleanActions(partnerActionList, ids));
+      })
       .subscribe((state) => {
         joined = state === "SUBSCRIBED";
+        if (joined) sendActions();
       });
+
+    function sendActions() {
+      if (!joined || !myActions) return;
+      void channel.send({ type: "broadcast", event: "actions", payload: { a: myActions.get() } });
+    }
+    const unsubscribeActions = myActions?.subscribe(sendActions);
+    const resend = window.setInterval(sendActions, ACTIONS_RESEND_MS);
 
     const stop = startFaceTracker({
       onStatus: setStatus,
@@ -61,11 +86,14 @@ export function FaceLink({
 
     return () => {
       stop();
+      unsubscribeActions?.();
+      window.clearInterval(resend);
       void supabase.removeChannel(channel);
       mine.set(null);
       partner.set(null);
+      partnerActions?.set([]);
     };
-  }, [roomId, mine, partner, attempt]);
+  }, [roomId, mine, partner, myActions, partnerActions, partnerActionList, attempt]);
 
   if (status === "blocked") {
     return (

@@ -2,6 +2,7 @@ import { Avatar, LiveAvatar } from "@/components/Avatar";
 import { Live2DAvatar, LiveLive2DAvatar } from "@/components/Live2DAvatar";
 import type { AvatarConfig } from "@/lib/dating";
 import type { ExprStore } from "@/lib/expression";
+import type { ActionStore } from "@/lib/live2d-actions";
 import { useLive2DAvailable } from "@/lib/live2d-availability";
 import { frameFor, live2dModel, type AvatarView } from "@/lib/live2d-models";
 import { cn } from "@/lib/utils";
@@ -19,11 +20,14 @@ const idle = () => null;
 export function CharacterAvatar({
   config,
   store,
+  actions,
   view = "face",
   className,
 }: {
   config: AvatarConfig;
   store?: ExprStore;
+  /** Expressions and poses to show (Live2D only). */
+  actions?: ActionStore;
   view?: AvatarView;
   className?: string;
 }) {
@@ -35,6 +39,7 @@ export function CharacterAvatar({
     return store ? (
       <LiveLive2DAvatar
         store={store}
+        {...(actions ? { actions } : {})}
         model={model}
         frame={frame}
         className={cn("aspect-square", className)}
@@ -42,6 +47,7 @@ export function CharacterAvatar({
     ) : (
       <Live2DAvatar
         getExpr={idle}
+        {...(actions ? { getActions: actions.get } : {})}
         model={model}
         frame={frame}
         className={cn("aspect-square", className)}
