@@ -6,6 +6,14 @@
 	# Caddy's own local CA; it is not installed into this computer's trust store.
 	skip_install_trust
 	admin localhost:{$CADDY_ADMIN_PORT:2019}
+	# Phones open "10.42.0.1:8443" as plain http; redirect those to https on the
+	# same port instead of answering "Client sent an HTTP request to an HTTPS server".
+	servers {
+		listener_wrappers {
+			http_redirect
+			tls
+		}
+	}
 }
 
 https://{$LAN_IP}:{$HTTPS_PORT:8443}, https://localhost:{$HTTPS_PORT:8443} {
